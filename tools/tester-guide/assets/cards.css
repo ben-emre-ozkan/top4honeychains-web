@@ -1,0 +1,73 @@
+/* Role cards for a field session: one A4 page per role (screen: stacked sheets; print: one page each). Same palette as the guide. */
+:root{
+  color-scheme: light;
+  --paper:#FFFBF0; --card:#FFFFFF; --cream:#FFF4D6; --glow:#FFE7AE; --line:#EFDDB4;
+  --ink:#4A3D33; --muted:#7B6A5C; --caramel:#8C5E2E; --honey:#EE8A12; --honey-deep:#B35F00;
+  --teal:#0B7A75; --teal-soft:#E3F6F4; --rose:#A8402F; --rose-soft:#FBEAE6; --violet:#54449A; --violet-soft:#EEEAFB;
+  --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --f-body:"Instrument Sans","Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 var(--f-body); padding:16px}
+h1,h2,h3{font-family:var(--f-display); color:var(--caramel); line-height:1.15; margin:0; text-wrap:balance}
+.sheet{background:var(--card); border:1px solid var(--line); border-radius:18px; max-width:210mm; margin:0 auto 20px; padding:22px 24px; display:grid; gap:12px}
+.head{display:flex; align-items:flex-start; gap:14px}
+.hex{flex:none; width:50px; height:56px; display:grid; place-items:center; font:800 1.1rem var(--f-display); color:#5A3A12;
+  background:linear-gradient(180deg,#FFD25A,#FFB547 55%,#FFA23A); clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.head .t{min-width:0; flex:1}
+.eyebrow{font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:var(--honey-deep); font-weight:700}
+.head h1{font-size:1.7rem; font-weight:800}
+.head p{margin:2px 0 0; color:var(--muted)}
+.account{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; background:var(--cream); border:1px solid var(--glow); border-left:5px solid var(--honey); border-radius:12px; padding:10px 14px}
+.account small{display:block; color:var(--muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; font-weight:700}
+.account b{font:600 1.15rem var(--f-mono); overflow-wrap:anywhere; color:var(--ink)}
+.flow{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px}
+.flow div{background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:8px 12px; min-width:0}
+.flow small{display:block; color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; font-weight:700}
+h2{font-size:1.1rem}
+ol.do{margin:0; padding:0; list-style:none; counter-reset:n; display:grid; gap:8px}
+ol.do > li{counter-increment:n; display:grid; grid-template-columns:30px minmax(0,1fr); gap:10px; align-items:start}
+ol.do > li::before{content:counter(n); width:28px; height:28px; border-radius:50%; background:var(--glow); color:var(--caramel); font:800 .9rem var(--f-display); display:grid; place-items:center}
+ol.do ul{margin:4px 0 0; padding-left:18px}
+.ui{font:600 .9em var(--f-body); color:var(--caramel); background:var(--cream); border:1px solid var(--glow); border-bottom-width:2px; border-radius:7px; padding:0 5px; box-decoration-break:clone; -webkit-box-decoration-break:clone}
+.val{font:500 .9em var(--f-mono); background:var(--glow); border-radius:6px; padding:0 5px; overflow-wrap:anywhere}
+.url{font:500 .86em var(--f-mono); color:var(--teal); background:var(--teal-soft); border-radius:6px; padding:0 5px; overflow-wrap:anywhere}
+.msg{font-style:italic; color:var(--violet)}
+.arrow{color:var(--honey-deep); font-weight:700}
+.note{background:var(--violet-soft); border:1px solid #D9D1F5; border-radius:12px; padding:8px 12px; font-size:.93rem}
+.warn{background:var(--rose-soft); border:1px solid #F1CFC8; border-radius:12px; padding:8px 12px; font-size:.93rem}
+.note b{color:var(--violet)} .warn b{color:var(--rose)}
+.foot{color:var(--muted); font-size:.8rem; border-top:1px solid var(--line); padding-top:8px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap}
+table{border-collapse:collapse; width:100%; font-size:.9rem}
+th,td{text-align:left; padding:5px 7px; border-bottom:1px solid var(--line); vertical-align:top}
+th{font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); background:var(--paper)}
+td.mono{font-family:var(--f-mono); white-space:nowrap}
+ul.plain{margin:0; padding-left:18px; display:grid; gap:4px}
+.cols{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px}
+@media (max-width:600px){
+  body{padding:8px}
+  .sheet{padding:16px; border-radius:14px}
+  .head h1{font-size:1.4rem}
+  .hex{width:42px; height:48px; font-size:.95rem}
+  td.mono{white-space:normal; overflow-wrap:anywhere}
+  .scroll{overflow-x:auto}
+}
+@media print{
+  @page{size:A4; margin:10mm}
+  body{background:#FFFFFF; padding:0; font-size:10.5pt}
+  .sheet{border:0; border-radius:0; max-width:none; margin:0; padding:0; break-after:page; page-break-after:always}
+  .sheet:last-child{break-after:auto; page-break-after:auto}
+  ol.do > li,.note,.warn,tr{break-inside:avoid}
+}
+.cols table{font-size:.84rem}
+.cols td{padding:3px 6px}
+.compact{font-size:.93rem}
+.compact td,.compact th{padding:3px 6px}
+@media print{
+  .compact{font-size:9pt; gap:8px}
+  .compact .head h1{font-size:1.4rem}
+  .compact ul.plain{gap:2px}
+  .sheet{gap:9px}
+  .cols table{font-size:8.6pt}
+}
