@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr" data-key="{{storageKey}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+{{css}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true"><path d="M14 1 27 8.5v15L14 31 1 23.5v-15Z" fill="#FFB547" stroke="#B35F00" stroke-width="1.5"/><path d="M14 9.5 20.5 13v6L14 22.5 7.5 19v-6Z" fill="#FFF4D6"/></svg><div><b>TOP4<span>Honey</span>Chains</b><br><small>{{subtitle}}</small></div></div>
+  <div class="tools">
+    <span class="timer" id="timer">00:00</span><button class="btn" id="tStart" type="button">Başlat</button><button class="btn" id="tReset" type="button">Sıfırla</button>
+    <span class="progress" id="progress">0 / 0 adım</span>
+    <button class="btn" id="bLogins" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Girişler">🔑<span class="lg-txt">Girişler</span></button>
+    <button class="btn" id="bBig" type="button" aria-pressed="false" aria-label="Yazıyı büyüt">A+</button>
+  </div>
+</header>
+<aside class="drawer" id="drawer" hidden aria-label="Girişler">
+  <button class="btn close" id="bClose" type="button">Kapat</button>
+  {{drawer}}
+</aside>
+<div class="shell">
+  <nav class="rail" aria-label="Bölümler"><h2>Sıra</h2><ol id="railList"></ol></nav>
+  <main class="main" id="main">
+    <div class="mobile-nav"><label for="jump" class="eyebrow">Atla</label><select id="jump"></select></div>
+{{body}}
+  </main>
+</div>
+<script>
+{{js}}
+</script>
+</body>
+</html>
