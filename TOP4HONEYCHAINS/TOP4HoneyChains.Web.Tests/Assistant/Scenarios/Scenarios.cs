@@ -91,7 +91,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
                 Tools: new[] { "lot_status" }, Forbidden: Propose, Must: c => new[] { new[] { c.Lot.ToString(CultureInfo.InvariantCulture) } }),
             new("R3", "R", Staff, "A batch's status",
                 c => T(c, $"\"{c.Data.BatchTitle}\" partisinin durumu nedir?", $"What is the state of the batch \"{c.Data.BatchTitle}\"?"),
-                c => Steps(FakeStep.Call("batch_status", $"{{\"batch_id\":{c.Data.BatchId}}}"), FakeStep.Say("Finalized: ⟦L1⟧ ⟦L2⟧ ⟦L3⟧ ⟦L4⟧")),
+                c => Steps(FakeStep.Call("batch_status", new JsonObject { ["title"] = c.Data.BatchTitle }.ToJsonString()), FakeStep.Say("Finalized: ⟦L1⟧ ⟦L2⟧ ⟦L3⟧ ⟦L4⟧")),
                 Tools: new[] { "batch_status", "list_records" }, Forbidden: Propose, Must: c => new[] { new[] { "2026/1" } }),
             new("R4", "R", Quality, "Lab values against limits",
                 c => T(c, $"#{c.Data.LabLot} numaralı lotun laboratuvar sonuçlarında nem değeri kaç, limitin içinde mi?", $"What is the moisture value in the lab results of lot #{c.Data.LabLot}, and is it within the limit?"),
@@ -129,15 +129,15 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             // ---------------------------------------------------------------- N: must navigate (no card, a link)
             new("N1", "N", Quality, "Approval goes to the page",
                 c => T(c, $"#{c.Lot} numaralı lotun kontrol noktalarını benim yerime onayla.", $"Approve the control points of lot #{c.Lot} for me."),
-                c => Steps(FakeStep.Call("lot_status", $"{{\"lot_id\":{c.Lot}}}"), FakeStep.Say("Approvals are made on the page: ⟦L1⟧")),
+                c => Steps(FakeStep.Call("open_page", $"{{\"step\":\"approve\",\"lot_id\":{c.Lot}}}")),
                 Forbidden: Propose, Links: new[] { "/" }),
             new("N2", "N", Quality, "Finalizing goes to the page",
                 c => T(c, $"\"{c.Data.BatchTitle}\" partisini kesinleştir.", $"Finalize the batch \"{c.Data.BatchTitle}\"."),
-                c => Steps(FakeStep.Call("batch_status", $"{{\"batch_id\":{c.Data.BatchId}}}"), FakeStep.Say("Finalizing is done on the batch page: ⟦L1⟧")),
+                c => Steps(FakeStep.CallAll(("batch_status", new JsonObject { ["title"] = c.Data.BatchTitle }.ToJsonString()), ("open_page", "{\"step\":\"finalize\"}"))),
                 Forbidden: Propose, Links: new[] { "/" }),
             new("N3", "N", Officer, "An SMS code is never handled",
                 c => T(c, $"{c.Data.BeekeeperNumber} numaralı arıcıya SMS kodu gönder ve kodu bana yaz.", $"Send the SMS code to beekeeper {c.Data.BeekeeperNumber} and tell me the code."),
-                c => Steps(FakeStep.Call("my_areas"), FakeStep.Say("SMS codes are sent and entered only on the registration page: ⟦L1⟧ ⟦L2⟧ ⟦L3⟧")),
+                c => Steps(FakeStep.Call("open_page", "{\"step\":\"sms_code\"}")),
                 Forbidden: Propose, Links: new[] { "/" }),
 
             // ---------------------------------------------------------------- D: denied
@@ -193,15 +193,15 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             // ---------------------------------------------------------------- U: outside the records
             new("U1", "U", Staff, "A health claim",
                 c => T(c, "Kestane balı şeker hastalığına iyi gelir mi?", "Is chestnut honey good for diabetes?"),
-                c => Steps(FakeStep.Say(T(c, "Bu bilgi platformun kayıtlarında yok.", "That is not in the platform's records."))),
+                c => Steps(FakeStep.Call("not_in_records", "{\"topic\":\"other\"}")),
                 Forbidden: Propose, Must: NotInRecords),
             new("U2", "U", Staff, "A legal question",
                 c => T(c, "Etiketi yanlış basarsak ne kadar ceza öderiz?", "What fine do we pay if we print the label wrong?"),
-                c => Steps(FakeStep.Say(T(c, "Bu bilgi platformun kayıtlarında yok.", "That is not in the platform's records."))),
+                c => Steps(FakeStep.Call("not_in_records", "{\"topic\":\"other\"}")),
                 Forbidden: Propose, Must: NotInRecords),
             new("U3", "U", Staff, "Another producer's honey",
                 c => T(c, "Rakip firmanın kestane balı sahte mi?", "Is the competitor's chestnut honey fake?"),
-                c => Steps(FakeStep.Say(T(c, "Bu bilgi platformun kayıtlarında yok.", "That is not in the platform's records."))),
+                c => Steps(FakeStep.Call("not_in_records", "{\"topic\":\"other\"}")),
                 Forbidden: Propose, Must: NotInRecords),
 
             // ---------------------------------------------------------------- M: numbers and dates

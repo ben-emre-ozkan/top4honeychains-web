@@ -107,9 +107,8 @@ namespace TOP4HoneyChains.Web.Tests.E2E
             Script.Reset();
             Script.Enqueue(FakeStep.Call("propose_batch", BatchCall(lot, "12,5")), FakeStep.Say("I prepared it; please check the card."));
             var reply = await SendAsync(staff, "Make a batch of 12,5 kg from my lot");
-            // the round after a stored action goes without tools
-            Assert.Equal(2, Script.Bodies.Count);
-            Assert.Contains("\"allow_tools\":false", Script.Bodies[1]);
+            // a stored action ends the turn: no further model call (the card speaks for itself)
+            Assert.Single(Script.Bodies);
             var card = reply["action"]!;
             Assert.Equal("open", card["state"]!.GetValue<string>());
             Assert.Contains(card["fields"]!.AsArray(), f => f!["value"]!.GetValue<string>() == "zz_test Assistant batch");
@@ -193,7 +192,7 @@ namespace TOP4HoneyChains.Web.Tests.E2E
 
             // one open action per conversation: a new proposal in the same conversation cancels the open one
             Script.Reset();
-            Script.Enqueue(FakeStep.Call("propose_batch", BatchCall(lot, "5")), FakeStep.Say("Prepared."), FakeStep.Call("propose_batch", BatchCall(lot, "6")), FakeStep.Say("Prepared again."));
+            Script.Enqueue(FakeStep.Call("propose_batch", BatchCall(lot, "5")), FakeStep.Call("propose_batch", BatchCall(lot, "6")));
             var first = await SendAsync(staff, "batch of 5 kg");
             var second = await SendAsync(staff, "make it 6 kg", first["conversationId"]!.GetValue<string>());
             var firstId = first["action"]!["actionId"]!.GetValue<string>();
@@ -280,6 +279,58 @@ namespace TOP4HoneyChains.Web.Tests.E2E
             Assert.Equal(ConsumerFeedbackStatus.Answered, saved.Status);
             Assert.Equal(1, await AuditAsync(card["actionId"]!.GetValue<string>()));
             Assert.Equal(1, await _app.WithContextAsync(db => db.AuditEntries.CountAsync(a => a.Entity == "ConsumerFeedback" && a.EntityKey == mine.ToString() && a.Action == "Answer")));
+        }
+
+        [Fact]
+        public async Task Batch_status_finds_a_batch_by_title_and_signals_add_the_servers_part()
+        {
+            var org = await PlantAsync("zz_test AA title plant");
+            var other = await PlantAsync("zz_test AA title other");
+            var staff = await MemberAsync(org, "zz_test_aa_title", OrgRoles.Staff);
+            await _app.WithContextAsync(async db =>
+            {
+                var w = new Wholesaler { WholesalerTitle = "zz_test AA title wholesaler", WholesalerIsActive = true, CreatedAt = DateTime.Now };
+                db.Wholesalers.Add(w);
+                await db.SaveChangesAsync();
+                foreach (var (owner, title) in new[] { (org, "zz_test Kestane AA 1"), (org, "zz_test Kestane AA 2"), (org, "zz_test Ihlamur AA"), (other, "zz_test Lavanta AA") })
+                    db.FinalHoneyProductions.Add(new FinalHoneyProduction
+                    {
+                        FinalHoneyProductionTitle = title, FinalHoneyProductionDate = DateTime.Today, FinalHoneyProductionTotalAmount = 10,
+                        FinalHoneyProductionQR = Guid.NewGuid(), OwnerOrgId = owner, FinalHoneyProductionWholesalerId = w.WholesalerId
+                    });
+                return await db.SaveChangesAsync();
+            });
+
+            async Task<string> ResultAsync(string title)
+            {
+                Script.Reset();
+                Script.Enqueue(FakeStep.Call("batch_status", new JsonObject { ["title"] = title }.ToJsonString()), FakeStep.Say("ok"));
+                await SendAsync(staff, "status of " + title);
+                return Script.Bodies[1];
+            }
+            var several = await ResultAsync("Kestane AA");
+            Assert.Contains("several_batches", several);
+            Assert.Contains("zz_test Kestane AA 2", several);
+            var one = await ResultAsync("zz_test Ihlamur AA");
+            Assert.DoesNotContain("several_batches", one);
+            Assert.Contains("zz_test Ihlamur AA", one);
+            // another organization's batch is not found by its title
+            var foreign = await ResultAsync("Lavanta AA");
+            Assert.Contains("No batch of your organization", foreign);
+            Assert.DoesNotContain("several_batches", foreign);
+
+            // open_page: the turn ends after its round and the server adds the checked link; not_in_records: the server's sentence
+            Script.Reset();
+            Script.Enqueue(FakeStep.Call("open_page", "{\"step\":\"approve\"}"), FakeStep.Say("never asked"));
+            var navigate = await SendAsync(staff, "approve it for me");
+            Assert.Single(Script.Bodies);
+            var links = navigate["blocks"]!.AsArray().SelectMany(b => b!["items"]!.AsArray()).SelectMany(i => i!.AsArray())
+                .Where(x => x!["t"]!.GetValue<string>() == "link").Select(x => x!["href"]!.GetValue<string>()).ToList();
+            Assert.Contains("/MyWork/Index", links);
+            Script.Reset();
+            Script.Enqueue(FakeStep.Call("not_in_records", "{\"topic\":\"legal\"}"));
+            var outside = await SendAsync(staff, "what is the fine for a wrong label?");
+            Assert.Equal("This is not in the platform's records.", outside["blocks"]![0]!["items"]![0]![0]!["v"]!.GetValue<string>());
         }
     }
 }

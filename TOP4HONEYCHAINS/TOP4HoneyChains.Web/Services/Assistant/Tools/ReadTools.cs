@@ -108,7 +108,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
         public override string Name => "my_areas";
         protected override string Description => "What the member's role may do in this organization, which pages they can open, and which roles hold each right (who has to act when the member cannot).";
 
-        private static readonly (string Area, string Action)[] Rights =
+        public static readonly (string Area, string Action)[] Rights =
         {
             (A.Intake, A.Enter), (A.Intake, A.Read), (A.Samples, A.Enter), (A.Samples, A.Approve), (A.LabResults, A.Enter), (A.LabResults, A.Approve),
             (A.Shipments, A.Enter), (A.Shipments, A.Approve), (A.Batch, A.Enter), (A.Finalize, A.Enter), (A.Finalize, A.Approve),
@@ -295,12 +295,49 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
         public override string Name => "batch_status";
         protected override string Description => "A batch of the organization: its lots and their shares, the control sheets done, missing or waiting for approval, what blocks finalizing and who finalizes, the final honey result, shipments, and the public Honey Story link once finalized.";
 
-        protected override System.Text.Json.Nodes.JsonObject Schema() => Args.Schema(("batch_id", Args.Integer("The batch number."), true));
+        protected override System.Text.Json.Nodes.JsonObject Schema() => Args.Schema(
+            ("batch_id", Args.Integer("The batch number, if known."), false),
+            ("title", Args.Str("The batch title or a part of it, when the number is not known."), false));
 
         public override async Task<object> RunAsync(JsonElement args, ToolContext ctx)
         {
-            var id = Args.Int(args, "batch_id") ?? throw new ToolArgumentException("Give the batch number.");
             var resp = ctx.Get<CcpResponsibilityService>();
+            var id = Args.Int(args, "batch_id");
+            if (id == null)
+            {
+                // by title, within the organization's own batches (the Batch page's rule): one match is used, several are listed for
+                // the member to choose, none is said so
+                var title = Args.Text(args, "title", PlantBatchService.TitleMax) ?? throw new ToolArgumentException("Give the batch number or its title.");
+                var db0 = ctx.Get<TOP4HoneyChainsContext>();
+                var candidates = await db0.FinalHoneyProductions.AsNoTracking()
+                    .Where(f => f.FinalHoneyProductionTitle != null && f.FinalHoneyProductionTitle.Contains(title))
+                    .OrderByDescending(f => f.FinalHoneyProductionId).Take(100)
+                    .Select(f => new { f.FinalHoneyProductionId, f.FinalHoneyProductionTitle, f.FinalHoneyProductionDate }).ToListAsync();
+                var own = new List<(int Id, string Title, DateTime? Date)>();
+                foreach (var c in candidates)
+                    if (await resp.BatchOwnerAsync(c.FinalHoneyProductionId) == ctx.Active.OrgId)
+                        own.Add((c.FinalHoneyProductionId, c.FinalHoneyProductionTitle!, c.FinalHoneyProductionDate));
+                var exact = own.Where(o => string.Equals(o.Title.Trim(), title.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();
+                if (exact.Count == 1)
+                    own = exact;
+                if (own.Count == 0)
+                    throw new ToolRefusal($"No batch of your organization has a title with \"{title}\".");
+                if (own.Count > 1)
+                    return new
+                    {
+                        several_batches = own.Take(AssistantToolRegistry.MaxRows).Select(o => new
+                        {
+                            batch_id = o.Id, title = o.Title, date = Day(o.Date), link = new RouteRef("batch", o.Id.ToString(CultureInfo.InvariantCulture))
+                        }),
+                        note = "Several batches match; ask the member which one (list them with their links)."
+                    };
+                id = own[0].Id;
+            }
+            return await StatusAsync(id.Value, ctx, resp);
+        }
+
+        private async Task<object> StatusAsync(int id, ToolContext ctx, CcpResponsibilityService resp)
+        {
             // the Batch page's rule: the organization that owns the batch
             if (await resp.BatchOwnerAsync(id) != ctx.Active.OrgId)
                 throw new ToolRefusal($"Batch {id} is not one of your organization's batches.");
