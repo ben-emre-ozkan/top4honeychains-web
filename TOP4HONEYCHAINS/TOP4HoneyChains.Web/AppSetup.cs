@@ -111,7 +111,9 @@ namespace TOP4HoneyChains.Web
             builder.Services.AddScoped<StorefrontService>();
             builder.Services.AddScoped<StorefrontPage>();
             builder.Services.AddScoped<MyWorkService>();
-            builder.Services.AddScoped<PlantBatchService>();   // D-88: "New batch" of the processing or packing organization
+            builder.Services.AddScoped<PlantBatchService>();
+            builder.Services.AddScoped<ConsumerFeedbackAccess>();   // shared by the feedback pages and the assistant
+            builder.Services.AddScoped<BeekeeperLookup>();          // shared by the delivery form and the assistant   // D-88: "New batch" of the processing or packing organization
             builder.Services.AddScoped<ISmsSender, LoggingSmsSender>();
             // D-78 P1 (D78-SPEC 5): SMS through a provider chosen in Sms:Provider (Fake, Logging, Netgsm, IletiMerkezi), one-time codes.
             // The application refuses to start with an invalid SMS configuration (e.g. the fake provider in Production without Sms:AllowFake).

@@ -55,9 +55,7 @@ namespace TOP4HoneyChains.Web.Controllers
                 return null;
             if (_current.IsPlatformAdmin)
                 return sample;
-            var active = await _current.GetAsync();
-            return active != null && (active.OrgId == sample.LabOrgId || active.OrgId == sample.TakingOrgId)
-                   && Perm.Allows(TOP4HoneyChains.Web.Models.Entities.PermissionAreas.LabResults, TOP4HoneyChains.Web.Models.Entities.PermissionAreas.Read, active.OrgRole) ? sample : null;
+            return LabService.MayReadSample(sample.LabOrgId, sample.TakingOrgId, false, await _current.GetAsync(), Perm) ? sample : null;
         }
 
         public async Task<IActionResult> Edit(int id)

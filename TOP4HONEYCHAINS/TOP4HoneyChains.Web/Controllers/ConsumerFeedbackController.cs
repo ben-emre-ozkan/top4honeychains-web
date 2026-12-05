@@ -27,23 +27,12 @@ namespace TOP4HoneyChains.Web.Controllers
             _audit = audit;
         }
 
-        private record Access(int? OrgId, bool CanAnswer, bool Admin);
+        // D-87: the rule lives in ConsumerFeedbackAccess (shared with the assistant)
+        private ConsumerFeedbackAccess Rules => HttpContext.RequestServices.GetRequiredService<ConsumerFeedbackAccess>();
 
-        // the organization whose feedback the user reads, or the administrator's view of suspected fakes; null = no access
-        private async Task<Access?> AccessAsync()
-        {
-            if (!HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptionsSnapshot<FeatureFlags>>().Value.ConsumerAccounts)
-                return null;
-            if (_current.IsPlatformAdmin)
-                return new Access(null, false, true);
-            if (await _current.GetAsync() is not { } m || !m.IsVerified || !_perm.Allows(PermissionAreas.ConsumerFeedback, PermissionAreas.Read, m.OrgRole))
-                return null;
-            return new Access(m.OrgId, _perm.Allows(PermissionAreas.ConsumerFeedback, PermissionAreas.Enter, m.OrgRole), false);
-        }
+        private Task<ConsumerFeedbackAccess.Access?> AccessAsync() => Rules.ForCurrentAsync();
 
-        private IQueryable<ConsumerFeedback> Scope(Access access) => access.Admin
-            ? _context.ConsumerFeedback.Where(f => f.Category == ConsumerFeedbackCategory.SuspectedFake)
-            : _context.ConsumerFeedback.Where(f => f.OrgId == access.OrgId);
+        private IQueryable<ConsumerFeedback> Scope(ConsumerFeedbackAccess.Access access) => Rules.Scope(access);
 
         public async Task<IActionResult> Index(string? status)
         {

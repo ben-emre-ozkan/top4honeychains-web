@@ -35,37 +35,13 @@ namespace TOP4HoneyChains.Web.Controllers
             _env = env;
         }
 
-        private async Task<string?> DeniedAsync()
-        {
-            if (_current.IsPlatformAdmin)
-                return "Platform administrators are read-only on business data; request a correction instead.";
-            var active = await _current.GetAsync();
-            if (active == null)
-                return "No active membership.";
-            if (!active.IsVerified)
-                return $"Your organization is {active.OrgStatus}; only verified organizations can enter data.";
-            if (!active.Has(Capabilities.Processing))
-                return "Only a Processing organization records deliveries.";
-            if (!Perm.Allows(TOP4HoneyChains.Web.Models.Entities.PermissionAreas.Intake, TOP4HoneyChains.Web.Models.Entities.PermissionAreas.Enter, active.OrgRole))
-                return $"Your role ({active.OrgRole}) cannot record deliveries; roles: {string.Join(", ", Perm.Roles(TOP4HoneyChains.Web.Models.Entities.PermissionAreas.Intake, TOP4HoneyChains.Web.Models.Entities.PermissionAreas.Enter))}.";
-            return null;
-        }
+        // the rule and the lookup live in BeekeeperLookup (shared with the assistant)
+        private BeekeeperLookup Lookup => HttpContext.RequestServices.GetRequiredService<BeekeeperLookup>();
+
+        private Task<string?> DeniedAsync() => Lookup.IntakeDeniedAsync();
 
         // Beekeeper by business number or verified registry number (exact match only, no browsing)
-        private async Task<Beekeeper?> FindBeekeeperAsync(string? number)
-        {
-            number = number?.Trim();
-            if (string.IsNullOrEmpty(number) || number.Length > 50)
-                return null;
-            var viaRegistry = _context.BeekeeperRegistry.Where(r => r.RegistryNumber == number && r.Status == RegistryStatus.Verified).Select(r => r.BeekeeperId);
-            // D-78 (D78-SPEC 4.1 step 8): a beekeeper whose latest registration waits for (or failed) the review of its signed photo cannot deliver
-            var notCleared = _context.BeekeeperRegistrations
-                .Where(g => g.RegistrationId == _context.BeekeeperRegistrations.Where(x => x.BeekeeperId == g.BeekeeperId).Max(x => x.RegistrationId)
-                            && g.EvidenceStatus != EvidenceStatus.Accepted)
-                .Select(g => g.BeekeeperId);
-            return await _context.Beekeepers.Include(b => b.Apiaries)
-                .FirstOrDefaultAsync(b => b.IsActive && (b.BeekeeperBusinessNumber == number || viaRegistry.Contains(b.BeekeeperId)) && !notCleared.Contains(b.BeekeeperId));
-        }
+        private Task<Beekeeper?> FindBeekeeperAsync(string? number) => Lookup.ForIntakeAsync(number);
 
         public async Task<IActionResult> Index()
         {

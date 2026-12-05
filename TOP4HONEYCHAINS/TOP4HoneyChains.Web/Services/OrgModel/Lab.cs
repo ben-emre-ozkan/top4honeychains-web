@@ -81,6 +81,13 @@ namespace TOP4HoneyChains.Web.Services.OrgModel
             return null;
         }
 
+        // Who may read a sample and its lab report: administrators, the laboratory and the organization that took the sample, with
+        // the role's LabResults Read right (the lab report page and the assistant's lab_results use this one rule)
+        public static bool MayReadSample(int labOrgId, int takingOrgId, bool isPlatformAdmin, ActiveMembership? active, Permissions perm) =>
+            isPlatformAdmin
+            || active != null && (active.OrgId == labOrgId || active.OrgId == takingOrgId)
+               && perm.Allows(PermissionAreas.LabResults, PermissionAreas.Read, active.OrgRole);
+
         public static string NewReportCode()
         {
             // 12 characters without look-alikes (no 0/O, 1/I/L): about 60 bits, not guessable
