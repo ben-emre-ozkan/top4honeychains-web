@@ -22,6 +22,7 @@ namespace TOP4HoneyChains.Web.Tests.E2E
             settings["Features:Assistant"] = "true";
             settings["Assistant:Provider"] = "Fake";
             settings["Assistant:Audience"] = "TestOrganizations";
+            settings["Features:ConsumerAccounts"] = "true";
         }
 
         public override async Task InitializeAsync()
@@ -138,8 +139,8 @@ namespace TOP4HoneyChains.Web.Tests.E2E
                 count.Parameters.AddWithValue("@id", id);
                 // user, assistant with two calls, two results, answer = 4 messages; 2 tool calls; 1 usage row
                 Assert.Equal(421, (int)(await count.ExecuteScalarAsync())!);
-                // nothing reached the audit chain
-                await using var audit = new SqlCommand("SELECT COUNT(*) FROM dbo.AuditEntries WHERE Entity LIKE 'Assistant%'", conn);
+                // nothing of a read turn reached the audit chain (only a confirmed action writes one row, AssistantActionTests)
+                await using var audit = new SqlCommand("SELECT COUNT(*) FROM dbo.AuditEntries WHERE Entity LIKE 'Assistant%' AND Entity <> 'AssistantAction'", conn);
                 Assert.Equal(0, (int)(await audit.ExecuteScalarAsync())!);
             }
             var list = await client.HtmlAsync("/assistant/conversations");

@@ -300,7 +300,8 @@ namespace TOP4HoneyChains.Web
                          typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.FindBeekeeperTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.LotStatusTool),
                          typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.BatchStatusTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.LabResultsTool),
                          typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ListRecordsTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.FeedbackListTool),
-                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ExplainTermTool)
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ExplainTermTool),
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ProposeBatchTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ProposeFeedbackReplyTool)
                      })
                 builder.Services.AddSingleton(typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.IAssistantTool), tool);
             builder.Services.AddSingleton<TOP4HoneyChains.Web.Services.Assistant.Tools.AssistantToolRegistry>();
@@ -308,6 +309,7 @@ namespace TOP4HoneyChains.Web
             builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.RouteLinker>();
             builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.ReplyRenderer>();
             builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.AssistantService>();
+            builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.AssistantActions>();
             builder.Services.AddHostedService<TOP4HoneyChains.Web.Services.Assistant.AssistantRetention>();
         }
 

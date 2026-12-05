@@ -72,11 +72,12 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
         }
 
         [Fact]
-        public void Phase_one_has_nine_read_tools_and_no_tool_that_approves_or_takes_codes()
+        public void Phase_one_has_nine_read_tools_two_propose_tools_and_no_tool_that_approves_or_takes_codes()
         {
-            var tools = typeof(IAssistantTool).Assembly.GetTypes()
-                .Where(t => typeof(IAssistantTool).IsAssignableFrom(t) && !t.IsAbstract).Select(t => t.Name).ToList();
-            Assert.Equal(9, tools.Count);
+            var types = typeof(IAssistantTool).Assembly.GetTypes().Where(t => typeof(IAssistantTool).IsAssignableFrom(t) && !t.IsAbstract).ToList();
+            var tools = types.Select(t => t.Name).ToList();
+            Assert.Equal(11, tools.Count);
+            Assert.Equal(new[] { "ProposeBatchTool", "ProposeFeedbackReplyTool" }, types.Where(t => typeof(ProposeTool).IsAssignableFrom(t)).Select(t => t.Name).OrderBy(n => n));
             Assert.DoesNotContain(tools, n => n.Contains("Approve") || n.Contains("Finalize") || n.Contains("Sms") || n.Contains("Delete") || n.Contains("Role"));
         }
 

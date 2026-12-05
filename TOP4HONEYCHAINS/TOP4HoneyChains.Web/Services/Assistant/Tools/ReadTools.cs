@@ -570,6 +570,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                 can_answer = access.CanAnswer,
                 feedback = rows.Select(f => new
                 {
+                    id = f.FeedbackId,
                     consumer = ctx.Vault.Scope.EntityOf(EntityTypes.Consumer, Fields.Pseudonym, f.Pseudonym) is { } c ? new Personal(c, Fields.Pseudonym, AliasKinds.Person) : null,
                     batch = f.Batch, category = f.Category, status = f.Status, received_on = Day(f.CreatedAt),
                     message = new Untrusted(f.Message), answer = f.Answer == null ? null : new Untrusted(f.Answer),

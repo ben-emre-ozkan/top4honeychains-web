@@ -134,7 +134,12 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
     }
 
     // The outcome of one tool call, for the loop, the transcript and the usage log
-    public sealed record ToolOutcome(string Name, ToolKind Kind, string Content, bool IsError, string Outcome, int DurationMs, bool StoredAction = false);
+    public sealed record ToolOutcome(string Name, ToolKind Kind, string Content, bool IsError, string Outcome, int DurationMs, bool StoredAction = false,
+        ActionProposal? Proposal = null);
+
+    // What a propose tool returns: the action to store (after the turn, in its conversation; its card is rendered by the server from
+    // the stored payload) and what the model is told. The platform's checks have passed when a tool returns one.
+    public sealed record ActionProposal(string Kind, object Payload, object ForModel);
 
     public interface IToolRunner
     {
@@ -192,6 +197,9 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
             try
             {
                 var result = await tool.RunAsync(call.Input, ctx);
+                if (result is ActionProposal proposal)
+                    return new ToolOutcome(call.Name, tool.Kind, JsonSerializer.Serialize(proposal.ForModel, proposal.ForModel.GetType(), ToolJson.For(_vault)), false,
+                        ToolOutcomes.Ok, (int)watch.ElapsedMilliseconds, StoredAction: true, Proposal: proposal);
                 var json = JsonSerializer.Serialize(result, result.GetType(), ToolJson.For(_vault));
                 return new ToolOutcome(call.Name, tool.Kind, json, false, ToolOutcomes.Ok, (int)watch.ElapsedMilliseconds);
             }

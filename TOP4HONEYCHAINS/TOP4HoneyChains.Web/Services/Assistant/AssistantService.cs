@@ -9,7 +9,8 @@ using TOP4HoneyChains.Web.Services.Assistant.Tools;
 
 namespace TOP4HoneyChains.Web.Services.Assistant
 {
-    public sealed record AssistantReply(Guid? ConversationId, string Outcome, IReadOnlyList<Block> Blocks, string? Notice = null, RenderedLink? Fallback = null);
+    public sealed record AssistantReply(Guid? ConversationId, string Outcome, IReadOnlyList<Block> Blocks, string? Notice = null, RenderedLink? Fallback = null,
+        ActionCard? Action = null);
 
     public sealed record ConversationSummary(Guid ConversationId, DateTime LastMessageAt, string? Title);
 
@@ -151,8 +152,18 @@ namespace TOP4HoneyChains.Web.Services.Assistant
 
             if (turn.Failed)
                 return Notice(conversation.ConversationId, turn.Outcome, turn.Outcome == TurnOutcomes.Timeout ? "Assistant.Timeout" : "Assistant.Failed");
-            var reply = string.IsNullOrWhiteSpace(turn.Text) ? _l["Assistant.NoAnswer"].Value : turn.Text;
-            return new AssistantReply(conversation.ConversationId, turn.Outcome, await _renderer.RenderAsync(reply, vault));
+
+            // the proposed action (the last one of the turn; one open action per conversation): stored now, shown as the server's card
+            ActionCard? card = null;
+            if (turn.Tools.Select(t => t.Outcome.Proposal).LastOrDefault(p => p != null) is { } proposal)
+            {
+                var actions = _services.GetRequiredService<AssistantActions>();
+                var actionId = await actions.ProposeAsync(user, conversation.ConversationId, proposal.Kind, proposal.Payload);
+                card = await actions.CardAsync(user, actionId);
+            }
+            var reply = string.IsNullOrWhiteSpace(turn.Text) ? (card != null ? "" : _l["Assistant.NoAnswer"].Value) : turn.Text;
+            return new AssistantReply(conversation.ConversationId, turn.Outcome, reply.Length == 0 ? Array.Empty<Block>() : await _renderer.RenderAsync(reply, vault),
+                Action: card);
         }
 
         private async Task LogUsageAsync(AssistantUser user, Guid? conversationId, IAssistantModel model, TurnResult turn, DateTime now, CancellationToken ct)

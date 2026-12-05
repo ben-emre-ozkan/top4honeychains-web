@@ -17,11 +17,13 @@ namespace TOP4HoneyChains.Web.Controllers
 
         private readonly AssistantGate _gate;
         private readonly AssistantService _assistant;
+        private readonly AssistantActions _actions;
 
-        public AssistantController(AssistantGate gate, AssistantService assistant)
+        public AssistantController(AssistantGate gate, AssistantService assistant, AssistantActions actions)
         {
             _gate = gate;
             _assistant = assistant;
+            _actions = actions;
         }
 
         public sealed record SendModel(Guid? ConversationId, string? Text);
@@ -49,5 +51,20 @@ namespace TOP4HoneyChains.Web.Controllers
         [HttpPost("conversations/{id:guid}/delete")]
         public async Task<IActionResult> Delete(Guid id, CancellationToken ct) =>
             await _assistant.DeleteAsync((await _gate.ForCurrentAsync())!, id, ct) ? NoContent() : NotFound();
+    
+        // ---------------------------------------------------------------- pending actions (brief rule 2): only the member's own action,
+        // in the membership it was proposed in; confirm re-checks everything and runs the page's own service once
+
+        [HttpGet("actions/{id}")]
+        public async Task<IActionResult> Action(string id) =>
+            await _actions.CardAsync((await _gate.ForCurrentAsync())!, id) is { } card ? Json(card) : NotFound();
+
+        [HttpPost("actions/{id}/confirm")]
+        public async Task<IActionResult> Confirm(string id) =>
+            await _actions.ConfirmAsync((await _gate.ForCurrentAsync())!, id) is { } card ? Json(card) : NotFound();
+
+        [HttpPost("actions/{id}/cancel")]
+        public async Task<IActionResult> Cancel(string id) =>
+            await _actions.CancelAsync((await _gate.ForCurrentAsync())!, id) is { } card ? Json(card) : NotFound();
     }
 }
