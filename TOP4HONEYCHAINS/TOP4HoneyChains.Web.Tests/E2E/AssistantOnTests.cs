@@ -89,14 +89,24 @@ namespace TOP4HoneyChains.Web.Tests.E2E
         public async Task Only_members_of_test_organizations_get_the_assistant()
         {
             var real = await TestOrgAsync("zz_test assistant real org", testData: false);
-            Assert.Equal(404, await (await MemberAsync(real, "zz_test_ast_real")).StatusAsync("/assistant/conversations"));
+            var realMember = await MemberAsync(real, "zz_test_ast_real");
+            Assert.Equal(404, await realMember.StatusAsync("/assistant/conversations"));
+            var page = await realMember.HtmlAsync("/MyWork/Index");
+            Assert.DoesNotContain("assistant-toggle", page);
+            Assert.DoesNotContain("assistant.js", page);
 
             await _app.CreateUserAsync("zz_test_ast_admin", "Administrator");
             Assert.Equal(404, await (await UserClient.LoginAsync(_app, "zz_test_ast_admin")).StatusAsync("/assistant/conversations"));
             Assert.Equal(302, await UserClient.Anonymous(_app).StatusAsync("/assistant/conversations"));
 
             var test = await TestOrgAsync("zz_test assistant test org");
-            Assert.Equal(200, await (await MemberAsync(test, "zz_test_ast_member")).StatusAsync("/assistant/conversations"));
+            var member = await MemberAsync(test, "zz_test_ast_member");
+            Assert.Equal(200, await member.StatusAsync("/assistant/conversations"));
+            // the panel: button, dialog and script for this member only
+            var html = await member.HtmlAsync("/MyWork/Index");
+            Assert.Contains("id=\"assistant-toggle\"", html);
+            Assert.Contains("id=\"assistant-panel\"", html);
+            Assert.Contains("/js/assistant.js", html);
         }
 
         [Fact]

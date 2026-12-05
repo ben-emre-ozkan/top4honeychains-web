@@ -277,7 +277,11 @@ namespace TOP4HoneyChains.Web.Services.Assistant
                 if (doc.RootElement.TryGetProperty("id", out var id))
                     resultId = id.GetInt32();
                 if (doc.RootElement.TryGetProperty("messages", out var m))
-                    message = string.Join(" ", m.EnumerateArray().Select(x => _l[x.GetString()!].Value));
+                {
+                    // the page's own translation of the platform's messages (parameterised ones too)
+                    var msg = _services.GetRequiredService<MessageTranslator>();
+                    message = string.Join(" ", m.EnumerateArray().Select(x => msg.T(x.GetString())));
+                }
             }
             switch (action.Kind)
             {
@@ -289,9 +293,12 @@ namespace TOP4HoneyChains.Web.Services.Assistant
                     fields.Add(new(_l["Assistant.Card.Date"].Value, DateOnly.ParseExact(p.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("d", culture)));
                     var ids = p.Lots.Keys.ToList();
                     var types = await _context.RawHoneyProductions.AsNoTracking().Where(r => ids.Contains(r.RawHoneyProductionId))
-                        .Select(r => new { r.RawHoneyProductionId, Type = r.RawHoneyProductionHoneyTypeNavigation!.HoneyTypeTitle }).ToDictionaryAsync(r => r.RawHoneyProductionId, r => r.Type);
+                        .Select(r => new { r.RawHoneyProductionId, r.RawHoneyProductionHoneyType, Type = r.RawHoneyProductionHoneyTypeNavigation!.HoneyTypeTitle })
+                        .ToDictionaryAsync(r => r.RawHoneyProductionId);
+                    var refText = _services.GetRequiredService<RefText>();
                     foreach (var (lot, kg) in p.Lots)
-                        fields.Add(new($"{_l["Kind.lot"].Value} #{lot}", Kg(kg) + (types.TryGetValue(lot, out var t) && t != null ? " · " + _l[t].Value : "")));
+                        fields.Add(new($"{_l["Kind.lot"].Value} #{lot}", Kg(kg)
+                            + (types.TryGetValue(lot, out var t) && t.Type != null ? " · " + refText.T("HoneyType", t.RawHoneyProductionHoneyType, "Title", t.Type) : "")));
                     fields.Add(new(_l["Assistant.Card.Total"].Value, Kg(p.Lots.Values.Sum())));
                     open = new RenderedLink("/OrgWorkspace/NewBatch", _l["Assistant.Card.OpenForm"].Value);
                     if (resultId != null)
