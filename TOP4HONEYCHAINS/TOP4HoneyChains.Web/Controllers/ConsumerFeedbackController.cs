@@ -92,23 +92,12 @@ namespace TOP4HoneyChains.Web.Controllers
             var (feedback, refused) = await ForAnswerAsync(id);
             if (refused != null)
                 return refused;
-            answer = answer?.Trim();
-            if (string.IsNullOrEmpty(answer) || answer.Length > ConsumerService.MessageLimit)
-                TempData["Error"] = "Write an answer of at most 1000 characters.";
-            else if (feedback!.Status == ConsumerFeedbackStatus.Closed)
-                TempData["Error"] = "This feedback is closed.";
+            // the rule and the save live in ConsumerFeedbackAccess (shared with the assistant's confirmed action)
+            if (ConsumerFeedbackAccess.AnswerProblem(feedback!, answer) is { } problem)
+                TempData["Error"] = problem;
             else
             {
-                var now = DateTime.UtcNow;
-                feedback.Answer = answer;
-                feedback.AnsweredAt = now;
-                feedback.AnsweredByUserId = _current.UserId;
-                feedback.ReadAt ??= now;
-                feedback.ReadByUserId ??= _current.UserId;
-                feedback.Status = ConsumerFeedbackStatus.Answered;
-                await _context.SaveChangesAsync();
-                await _audit.WriteAsync("Answer", "ConsumerFeedback", id.ToString(System.Globalization.CultureInfo.InvariantCulture), null,
-                    new { FeedbackId = id, feedback.OrgId, Status = feedback.Status });
+                await Rules.SaveAnswerAsync(feedback!, answer!);
                 TempData["Success"] = "The answer was sent to the consumer.";
             }
             return RedirectToAction(nameof(Details), new { id });
