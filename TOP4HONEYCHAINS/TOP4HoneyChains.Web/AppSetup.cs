@@ -301,7 +301,8 @@ namespace TOP4HoneyChains.Web
                          typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.BatchStatusTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.LabResultsTool),
                          typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ListRecordsTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.FeedbackListTool),
                          typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ExplainTermTool),
-                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ProposeBatchTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ProposeFeedbackReplyTool)
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ProposeBatchTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ProposeFeedbackReplyTool),
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.OpenPageTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.NotInRecordsTool)
                      })
                 builder.Services.AddSingleton(typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.IAssistantTool), tool);
             builder.Services.AddSingleton<TOP4HoneyChains.Web.Services.Assistant.Tools.AssistantToolRegistry>();

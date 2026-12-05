@@ -11077,4 +11077,10 @@
   <data name="This feedback is not in your organization's records." xml:space="preserve">
     <value>This feedback is not in your organization's records.</value>
   </data>
+  <data name="Assistant.PageOnly" xml:space="preserve">
+    <value>This step is done on its page:</value>
+  </data>
+  <data name="Assistant.NotInRecords" xml:space="preserve">
+    <value>This is not in the platform's records.</value>
+  </data>
 </root>

@@ -135,7 +135,20 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
 
     // The outcome of one tool call, for the loop, the transcript and the usage log
     public sealed record ToolOutcome(string Name, ToolKind Kind, string Content, bool IsError, string Outcome, int DurationMs, bool StoredAction = false,
-        ActionProposal? Proposal = null);
+        ActionProposal? Proposal = null, TurnEnd? End = null)
+    {
+        // a stored action or a turn-ending signal ends the turn after this round: no further model call
+        public bool EndsTurn => StoredAction || End != null;
+    }
+
+    // A deterministic signal from a tool that ends the turn and tells the server what to add to the reply itself (not parsed from the
+    // model's text): "navigate" = a step that is done only on a page (the server adds the checked link), "outside" = the question is
+    // outside the platform's records (the server states it in the interface language).
+    public sealed record TurnEnd(string Kind, RouteRef? Route, object ForModel)
+    {
+        public const string Navigate = "navigate";
+        public const string Outside = "outside";
+    }
 
     // What a propose tool returns: the action to store (after the turn, in its conversation; its card is rendered by the server from
     // the stored payload) and what the model is told. The platform's checks have passed when a tool returns one.
@@ -200,6 +213,9 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                 if (result is ActionProposal proposal)
                     return new ToolOutcome(call.Name, tool.Kind, JsonSerializer.Serialize(proposal.ForModel, proposal.ForModel.GetType(), ToolJson.For(_vault)), false,
                         ToolOutcomes.Ok, (int)watch.ElapsedMilliseconds, StoredAction: true, Proposal: proposal);
+                if (result is TurnEnd end)
+                    return new ToolOutcome(call.Name, tool.Kind, JsonSerializer.Serialize(end.ForModel, end.ForModel.GetType(), ToolJson.For(_vault)), false,
+                        ToolOutcomes.Ok, (int)watch.ElapsedMilliseconds, End: end);
                 var json = JsonSerializer.Serialize(result, result.GetType(), ToolJson.For(_vault));
                 return new ToolOutcome(call.Name, tool.Kind, json, false, ToolOutcomes.Ok, (int)watch.ElapsedMilliseconds);
             }

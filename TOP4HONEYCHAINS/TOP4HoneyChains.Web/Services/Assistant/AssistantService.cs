@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using TOP4HoneyChains.Web.Services.Assistant.Model;
 using TOP4HoneyChains.Web.Services.Assistant.Privacy;
 using TOP4HoneyChains.Web.Services.Assistant.Tools;
+using TOP4HoneyChains.Web.Services.OrgModel;
 
 namespace TOP4HoneyChains.Web.Services.Assistant
 {
@@ -95,7 +96,10 @@ namespace TOP4HoneyChains.Web.Services.Assistant
             var runner = new AssistantToolRunner(_scopes, _registry, vault, offered.Select(t => t.Name).ToHashSet(), culture, dateToday, _log);
             var model = _models.Current();
             var loop = new AssistantLoop(model, vault, runner, _options);
-            var system = AssistantInstructions.Build(user.Membership, language, dateToday);
+            // the role's rights in the system text (prefetched, so the model need not call my_areas for them)
+            var perm = _services.GetRequiredService<Permissions>();
+            var rights = Tools.MyAreasTool.Rights.Where(r => perm.Allows(r.Area, r.Action, user.Membership.OrgRole)).Select(r => $"{r.Area} {r.Action}");
+            var system = AssistantInstructions.Build(user.Membership, language, dateToday, rights);
 
             var turn = await loop.RunAsync(system, history, definitions, offered.ToDictionary(t => t.Name, t => t.Kind), ct);
 
@@ -161,9 +165,21 @@ namespace TOP4HoneyChains.Web.Services.Assistant
                 var actionId = await actions.ProposeAsync(user, conversation.ConversationId, proposal.Kind, proposal.Payload);
                 card = await actions.CardAsync(user, actionId);
             }
-            var reply = string.IsNullOrWhiteSpace(turn.Text) ? (card != null ? "" : _l["Assistant.NoAnswer"].Value) : turn.Text;
-            return new AssistantReply(conversation.ConversationId, turn.Outcome, reply.Length == 0 ? Array.Empty<Block>() : await _renderer.RenderAsync(reply, vault),
-                Action: card);
+            // the server's own part of a turn ended by a tool signal (docs/design/assistant.md 9): the checked link of a page-only step,
+            // the "not in the records" sentence in the interface language
+            var ends = turn.Tools.Select(t => t.Outcome.End).Where(e => e != null).Select(e => e!).ToList();
+            var reply = string.IsNullOrWhiteSpace(turn.Text) ? (card != null || ends.Count > 0 ? "" : _l["Assistant.NoAnswer"].Value) : turn.Text;
+            var blocks = reply.Length == 0 ? new List<Block>() : await _renderer.RenderAsync(reply, vault);
+            if (ends.Any(e => e.Kind == TurnEnd.Outside))
+                blocks.Insert(0, new Block("p", new[] { new[] { new Segment("bold", _l["Assistant.NotInRecords"].Value) } }));
+            foreach (var route in ends.Where(e => e.Kind == TurnEnd.Navigate && e.Route != null).Select(e => e.Route!).Distinct())
+            {
+                var link = await _services.GetRequiredService<RouteLinker>().LinkAsync(route) ?? MyWorkLink(_l);
+                var shown = blocks.SelectMany(b => b.Items).SelectMany(i => i).Any(sg => sg.T == "link" && sg.Href == link.Href);
+                if (!shown)
+                    blocks.Add(new Block("p", new[] { new[] { new Segment("text", _l["Assistant.PageOnly"].Value + " "), new Segment("link", link.Label, link.Href) } }));
+            }
+            return new AssistantReply(conversation.ConversationId, turn.Outcome, blocks, Action: card);
         }
 
         private async Task LogUsageAsync(AssistantUser user, Guid? conversationId, IAssistantModel model, TurnResult turn, DateTime now, CancellationToken ct)

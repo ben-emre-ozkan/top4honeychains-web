@@ -25,8 +25,8 @@ namespace TOP4HoneyChains.Web.Services.Assistant
         public bool Failed => Outcome is TurnOutcomes.Timeout or TurnOutcomes.ProviderError or TurnOutcomes.Blocked;
     }
 
-    // The loop (brief section 3): at most MaxRounds model calls; the last allowed call and the one after a stored action go
-    // without tools; read tools of one round run in parallel, propose tools one after the other; the whole turn has TurnSeconds.
+    // The loop (brief section 3): at most MaxRounds model calls; the last allowed call goes without tools; a stored action or a
+    // turn-ending tool signal ends the turn after its round (no extra model call); read tools of one round run in parallel, propose tools one after the other; the whole turn has TurnSeconds.
     // Every request passes the gate (the alias vault's last gate) inside the model layer before it is sent.
     public class AssistantLoop
     {
@@ -107,6 +107,15 @@ namespace TOP4HoneyChains.Web.Services.Assistant
                     var toolMessage = new ModelMessage(Roles.User, results);
                     messages.Add(toolMessage);
                     added.Add(toolMessage);
+
+                    // a stored action (its card speaks for itself) or a turn-ending signal (the server adds the page link or the
+                    // "not in the records" sentence): no further model call; the reply is the text of this response plus the server's part
+                    if (outcomes.Any(o => o.EndsTurn))
+                    {
+                        if (!string.IsNullOrWhiteSpace(response.Text))
+                            added.Add(new ModelMessage(Roles.Assistant, new ContentBlock[] { new TextBlock(response.Text) }));
+                        return Result(response.Text ?? "", TurnOutcomes.Ok);
+                    }
                 }
             }
             catch (LastGateException e)

@@ -10953,4 +10953,10 @@
   <data name="This feedback is not in your organization's records." xml:space="preserve">
     <value>Bu geri bildirim kurumunuzun kayıtlarında yok.</value>
   </data>
+  <data name="Assistant.PageOnly" xml:space="preserve">
+    <value>Bu adım yalnızca kendi sayfasında yapılır:</value>
+  </data>
+  <data name="Assistant.NotInRecords" xml:space="preserve">
+    <value>Bu bilgi platformun kayıtlarında yok.</value>
+  </data>
 </root>

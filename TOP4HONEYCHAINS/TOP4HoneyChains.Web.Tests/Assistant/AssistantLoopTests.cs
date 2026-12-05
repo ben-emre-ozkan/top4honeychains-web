@@ -131,15 +131,31 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
         }
 
         [Fact]
-        public async Task After_a_stored_action_one_last_round_without_tools()
+        public async Task A_stored_action_ends_the_turn_without_another_model_call()
         {
             var (loop, script, runner) = Make();
             runner.Answer = c => new ToolOutcome(c.Name, ToolKind.Propose, "{\"action\":\"stored\"}", false, ToolOutcomes.Ok, 1, StoredAction: true);
             script.Enqueue(FakeStep.Call("propose_batch"), FakeStep.Call("propose_batch"), FakeStep.Say("Please check the card."));
             var r = await loop.RunAsync("system", History(), Tools, Kinds, CancellationToken.None);
-            Assert.Equal(new[] { true, false }, script.Bodies.Select(AllowTools));
+            Assert.Single(script.Bodies);
             Assert.Single(runner.Calls);
+            Assert.Equal(1, r.Rounds);
             Assert.Equal(TurnOutcomes.Ok, r.Outcome);
+        }
+
+        [Fact]
+        public async Task A_turn_ending_signal_ends_the_turn_and_a_read_round_does_not()
+        {
+            var (loop, script, runner) = Make();
+            runner.Answer = c => c.Name == "open_page"
+                ? new ToolOutcome(c.Name, ToolKind.Read, "{}", false, ToolOutcomes.Ok, 1, End: new TurnEnd(TurnEnd.Navigate, new RouteRef("page", "MyWork"), new { }))
+                : new ToolOutcome(c.Name, ToolKind.Read, "{}", false, ToolOutcomes.Ok, 1);
+            script.Enqueue(FakeStep.Call("my_work"), FakeStep.Call("open_page"), FakeStep.Say("never asked"));
+            var r = await loop.RunAsync("system", History(), Tools, Kinds, CancellationToken.None);
+            Assert.Equal(2, script.Bodies.Count);
+            Assert.Equal(2, r.Rounds);
+            Assert.Equal(TurnOutcomes.Ok, r.Outcome);
+            Assert.Contains(r.Tools, t => t.Outcome.End?.Kind == TurnEnd.Navigate);
         }
 
         [Fact]

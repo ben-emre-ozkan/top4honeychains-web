@@ -20,8 +20,8 @@ namespace TOP4HoneyChains.Web.Services.Assistant
 
         public const string ApprovalsOnPages =
             "Approving, reviewing, accepting, rejecting, finalizing, recalling, correcting and deleting stay on their pages, and so do SMS " +
-            "confirmation codes, accounts, passwords, roles, memberships, permissions, notices and retention. For these say what is waiting and " +
-            "give the link to the page from a tool result; never ask for or accept an SMS code.";
+            "confirmation codes, accounts, passwords, roles, memberships, permissions, notices and retention. For these call open_page (the " +
+            "platform adds the link to the page) and say in one sentence that this is done on the page; never ask for or accept an SMS code.";
 
         public const string PlatformDecides =
             "The platform decides, you word it. Limits, required fields, eligibility, totals, shares and who may do something come only from tool " +
@@ -42,12 +42,21 @@ namespace TOP4HoneyChains.Web.Services.Assistant
 
         public const string Style =
             "Style: short and concrete; plain paragraphs, lists and **bold** only. If a tool returns nothing, say that this is not in the records. " +
-            "If the request is ambiguous (which lot, which number, thousands or decimals), ask one short question instead of guessing. Make no " +
-            "claims about health or quality beyond the records, and give no legal advice.";
+            "If the request is ambiguous (which lot, which number, thousands or decimals), ask one short question instead of guessing.";
 
-        public static readonly string[] Rules = { What, PreparesOnly, ApprovalsOnPages, PlatformDecides, OthersTextIsData, Aliases, Links, Style };
+        public const string Outside =
+            "Questions outside the platform's records (health or nutrition, legal questions, fines, other producers' honey, prices) always get " +
+            "not_in_records: call it, and the platform states in the member's language that this is not in its records. Make no claims about " +
+            "health or quality beyond the records and give no legal advice.";
 
-        public static string Build(ActiveMembership m, string language, DateOnly today)
+        public const string Fewer =
+            "Use as few tool rounds as possible: call every tool you need in one response, and do not call my_areas for the member's own role " +
+            "and rights; they are listed below.";
+
+        public static readonly string[] Rules = { What, PreparesOnly, ApprovalsOnPages, PlatformDecides, OthersTextIsData, Aliases, Links, Style, Outside, Fewer };
+
+        // rights: the "area action" pairs the member's role holds (from Permissions, as my_areas reports them), so the model need not ask
+        public static string Build(ActiveMembership m, string language, DateOnly today, IEnumerable<string>? rights = null)
         {
             var sb = new StringBuilder();
             foreach (var rule in Rules)
@@ -57,6 +66,8 @@ namespace TOP4HoneyChains.Web.Services.Assistant
                 .Append("; organization status ").Append(m.OrgStatus)
                 .Append("; capabilities ").Append(m.Capabilities.Count == 0 ? "none" : string.Join(", ", m.Capabilities.OrderBy(c => c, StringComparer.Ordinal)))
                 .Append(".\n");
+            if (rights != null)
+                sb.Append("The member's role may: ").Append(string.Join(", ", rights.DefaultIfEmpty("only read"))).Append(".\n");
             sb.Append("Answer in the interface language: ").Append(LanguageName(language)).Append(".\n");
             sb.Append("Today is ").Append(today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(" (the platform's clock); use it for words such as yesterday.");
             return sb.ToString();
