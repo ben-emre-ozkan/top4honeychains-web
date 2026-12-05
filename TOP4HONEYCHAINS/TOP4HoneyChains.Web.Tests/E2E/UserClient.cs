@@ -47,6 +47,8 @@ namespace TOP4HoneyChains.Web.Tests.E2E
         // with the language switch, as a person would
         private Task ChooseEnglishAsync() => _http.GetAsync("/Home/SetLanguage?culture=en&returnUrl=%2F");
 
+        public Task ChooseLanguageAsync(string culture) => _http.GetAsync($"/Home/SetLanguage?culture={Uri.EscapeDataString(culture)}&returnUrl=%2F");
+
         // a POST without an antiforgery token (a forged request)
         public async Task<HttpResponseMessage> RawPostAsync(string url) => await _http.PostAsync(url, new FormUrlEncodedContent(new Dictionary<string, string>()));
 

@@ -18,7 +18,7 @@ namespace TOP4HoneyChains.Web.Tests.E2E
     // D-112: the live site's test set on a new installation (db/install and every migration, nothing copied from the development
     // database), with its first administrator. create-test-set runs as on the server: from a site folder with a web.config that holds
     // the site's settings (Production, a real SMS provider that cannot be reached), so every SMS of the run must stay in the test inbox.
-    public sealed class TestSetApp : E2EApp
+    public class TestSetApp : E2EApp
     {
         public static readonly string TestSetDatabase = Database + "_TestSet";
         protected override string DatabaseName => TestSetDatabase;
@@ -39,7 +39,7 @@ namespace TOP4HoneyChains.Web.Tests.E2E
         public override async Task InitializeAsync()
         {
             await DropDatabaseAsync();
-            await MasterAsync($"CREATE DATABASE [{TestSetDatabase}]");
+            await MasterAsync($"CREATE DATABASE [{DatabaseName}]");
             foreach (var file in new[] { "01_schema.sql", "02_reference_data.sql" })
                 await DemoReference.RunScriptAsync(ConnectionString, await File.ReadAllTextAsync(DemoReference.RepoFile("db", "install", file)));
             foreach (var file in Directory.GetFiles(DemoReference.RepoFile("db", "migrations"), "*.sql").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal))

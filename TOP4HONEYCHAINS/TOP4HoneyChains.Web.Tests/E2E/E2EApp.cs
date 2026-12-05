@@ -76,11 +76,15 @@ namespace TOP4HoneyChains.Web.Tests.E2E
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<TimeProvider>(Clock);
-                // D-113: no test ever reaches a model provider, whatever the configuration says
-                services.AddHttpClient<TOP4HoneyChains.Web.Services.Assistant.Model.OpenAICompatibleModel>()
-                    .ConfigurePrimaryHttpMessageHandler(() => new NoProviderCalls());
+                ConfigureProvider(services);
             });
         }
+
+        // D-113: no test ever reaches a model provider, whatever the configuration says. Only the assistant's measurement run
+        // (AssistantMeasureApp, ASSISTANT_MEASURE=1 and a key) replaces this.
+        protected virtual void ConfigureProvider(IServiceCollection services) =>
+            services.AddHttpClient<TOP4HoneyChains.Web.Services.Assistant.Model.OpenAICompatibleModel>()
+                .ConfigurePrimaryHttpMessageHandler(() => new NoProviderCalls());
 
         public virtual async Task InitializeAsync()
         {
