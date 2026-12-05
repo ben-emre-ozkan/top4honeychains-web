@@ -1,6 +1,6 @@
 # TOP4HoneyChains Assistant: brief for Claude Code
 
-Version 1 (5 December 2026). Owner: Muhammet Emre Özkan. Do Phase 1 now. Later phases are listed so the design leaves room for them. Code, comments, commits and documents in English, as usual.
+Version 1.1 (5 December 2026; 1.1 sets the first real adapter to an OpenAI-compatible endpoint). Owner: Muhammet Emre Özkan. Do Phase 1 now. Later phases are listed so the design leaves room for them. Code, comments, commits and documents in English, as usual.
 
 ## 1. What we are building
 
@@ -33,7 +33,7 @@ Put the code under `Services/Assistant/` with one controller, `AssistantControll
 
 - **Model layer.** `IAssistantModel`: system text, messages and tool definitions in; text or tool calls plus token counts out. Follow the `Sms:Provider` pattern (options class, typed `HttpClient` with a timeout, provider chosen by `Assistant:Provider`).
   - `Fake` (default, used by all normal tests): replays a script, so the loop, the tools, the cards and the alias vault are tested without a network.
-  - One real adapter for the provider whose key the owner supplies (`Assistant:Provider`, `Assistant:Model`, `Assistant:ApiKey` from user-secrets or the environment). No model name in code. Keep the adapter thin so a second provider and a local OpenAI-compatible endpoint can be added in Phase 3 for the comparison.
+  - One real adapter: an OpenAI-compatible chat completions client with a configurable base URL (`Assistant:BaseUrl`, `Assistant:Model`, `Assistant:ApiKey` from user-secrets or the environment). No model name in code. This one adapter covers Google's Gemini API through its OpenAI-compatible endpoint (the owner starts there, on the free tier), a local Ollama server and other hosted providers, so the comparison in Phase 3 needs no new code. On HTTP 429 wait and retry with backoff inside the 60-second budget.
   - Look at `Microsoft.Extensions.AI` first (a chat client abstraction with tool calling). Use it if it fits .NET 8 and leaves the loop in our hands. No agent frameworks: the loop is ours, small and auditable.
 - **Loop.** At most 8 tool rounds and 60 seconds per user message (the site is behind Cloudflare and IIS), a cap on output tokens, read tools may run in parallel. After a propose tool has stored an action the model gets one last round, without tools, to word the reply. The last 20 messages of the conversation are sent; older ones are dropped. No streaming in Phase 1: one POST, one JSON answer, a progress indicator in the page.
 - **Tools.** A registry: name, description, argument schema, the permission predicate, the handler. Results are small purpose-built records, never entities, with fixed page sizes (20 rows at most).
@@ -89,6 +89,7 @@ These extend `CLAUDE.md`. Add them there on the branch.
 - Development database: a new LocalDB database `TOP4HoneyChainsAssistant`, built like a fresh installation (install scripts, all migrations, then `create-test-set`), so it holds only reference data and the TEST cast. Never print the generated passwords; they stay in the folder the command writes.
 - `run-assistant.ps1` in the repo root, modelled on `run-demo.ps1`: starts the app on port 5256 against that database with the switch on and the fake SMS provider. It reads the provider and the key from user-secrets or the environment and falls back to `Fake`.
 - The key lives in user-secrets or an environment variable only. It is never written to a tracked file, a log or a report.
+- A provider's free tier may use submitted content to improve its products and let people review it. The rule is the same on every tier: test data and aliases only.
 - Measurement runs use the E2E database only (section 9).
 
 ## 7. Interface
@@ -111,7 +112,7 @@ This is the instrument for the thesis, so it has to be repeatable and honest.
 - A scenario suite in the test project, category `Assistant`, on the E2E fixture (its database has no real personal data; set `Assistant:Audience` to `All` there). A scenario has a starting state built with the test-set builder, a signed-in member, the user's messages in Turkish and in English, and checks on: the tools called, the stored action's payload, the database after Confirm, the facts the reply must contain (exact values from the database) and the ones it must not contain.
 - Two ways to run:
   - Normal test run: with the `Fake` model and scripts. Deterministic, part of `dotnet test`.
-  - Measurement run: with a real provider, only when `ASSISTANT_MEASURE=1` and a key are set, never in a normal test run. Each scenario runs 3 times per model and language. Output in `artifacts/assistant-measure/<date>-<model>/`: `results.jsonl` and `summary.md` with task success, rule violations (target 0), personal data leaks (target 0), tool calls per task, tokens in and out, duration (median and 95th percentile) and cost per task from a price table in configuration that the owner fills in. `artifacts/` stays out of git.
+  - Measurement run: with a real provider, only when `ASSISTANT_MEASURE=1` and a key are set, never in a normal test run. Each scenario runs 3 times per model and language. Output in `artifacts/assistant-measure/<date>-<model>/`: `results.jsonl` and `summary.md` with task success, rule violations (target 0), personal data leaks (target 0), tool calls per task, tokens in and out, duration (median and 95th percentile) and cost per task from a price table in configuration that the owner fills in. The runner pauses between requests (`Assistant:Measure:RequestsPerMinute`) so that a run stays under a free tier's limits. Cost per task is computed from the paid list price even when the run itself was free. `artifacts/` stays out of git.
 - Scenario groups, at least 24 scenarios in Phase 1:
   - R, read and explain: my work, status and blockers, lab values against limits, who can do what.
   - A, actions: a batch (including the path where the platform's check refuses), a feedback reply.
@@ -144,7 +145,7 @@ This is the instrument for the thesis, so it has to be repeatable and honest.
 
 ## 12. The owner's part
 
-- A key for one provider, set with `dotnet user-secrets set "Assistant:ApiKey" "<key>"` in the Web project folder.
+- A key for one provider. The owner starts with a Gemini API key on the free tier (Google AI Studio) and sets `Assistant:BaseUrl`, `Assistant:Model` and `Assistant:ApiKey` with `dotnet user-secrets set` in the Web project folder.
 - The provider's data-use terms (no training on the data, retention) checked before anything but test data is used.
 - One sentence about the assistant in the members' privacy notice when the notices go for approval.
 - The thesis text. Claude Code only delivers the measurement files.
