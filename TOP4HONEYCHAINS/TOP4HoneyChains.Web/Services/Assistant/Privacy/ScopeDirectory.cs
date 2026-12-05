@@ -91,26 +91,54 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Privacy
         private readonly List<ScopeEntry> _entries = new();
         private readonly HashSet<string> _visibleTypes;
 
+        private readonly object _lock = new();
+
         public ScopeDirectory(IEnumerable<ScopeEntry> entries, IEnumerable<string> visibleTypes)
         {
-            foreach (var e in entries)
-            {
-                if (string.IsNullOrWhiteSpace(e.Value))
-                    continue;
-                _entries.Add(e);
-                _byField.TryAdd((e.Entity, e.Field), e);
-            }
+            Add(entries);
             _visibleTypes = visibleTypes.ToHashSet(StringComparer.Ordinal);
         }
 
-        public static ScopeDirectory Empty { get; } = new(Array.Empty<ScopeEntry>(), Array.Empty<string>());
+        public static ScopeDirectory Empty => new(Array.Empty<ScopeEntry>(), Array.Empty<string>());
 
-        public IReadOnlyList<ScopeEntry> Entries => _entries;
+        // A tool that shows a person found by the platform's own lookup (e.g. the delivery form's beekeeper search) adds them, so
+        // the reply can show the value and the last gate knows it
+        public void Add(IEnumerable<ScopeEntry> entries)
+        {
+            lock (_lock)
+                foreach (var e in entries)
+                {
+                    if (string.IsNullOrWhiteSpace(e.Value) || _byField.ContainsKey((e.Entity, e.Field)))
+                        continue;
+                    _entries.Add(e);
+                    _byField[(e.Entity, e.Field)] = e;
+                }
+        }
+
+        public IReadOnlyList<ScopeEntry> Entries
+        {
+            get { lock (_lock) return _entries.ToList(); }
+        }
 
         // the value of an entity's field, while the entity is in the scope
-        public string? ValueOf(EntityRef entity, string field) => _byField.TryGetValue((entity, field), out var e) ? e.Value : null;
+        public string? ValueOf(EntityRef entity, string field)
+        {
+            lock (_lock)
+                return _byField.TryGetValue((entity, field), out var e) ? e.Value : null;
+        }
 
-        public bool Contains(EntityRef entity) => _entries.Any(e => e.Entity == entity);
+        public bool Contains(EntityRef entity)
+        {
+            lock (_lock)
+                return _entries.Any(e => e.Entity == entity);
+        }
+
+        // the entity whose field has this exact value (e.g. the consumer behind a pseudonym)
+        public EntityRef? EntityOf(string type, string field, string value)
+        {
+            lock (_lock)
+                return _entries.FirstOrDefault(e => e.Entity.Type == type && e.Field == field && e.Value == value)?.Entity;
+        }
 
         // whether the role may read this kind of person on a page (the real value is shown in replies; otherwise a neutral chip)
         public bool Visible(string entityType) => _visibleTypes.Contains(entityType);
