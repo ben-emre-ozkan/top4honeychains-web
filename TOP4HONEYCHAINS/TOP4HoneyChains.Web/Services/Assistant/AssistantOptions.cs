@@ -29,6 +29,8 @@ namespace TOP4HoneyChains.Web.Services.Assistant
         public string? BaseUrl { get; set; }
         // retries after HTTP 429 (and 503), with backoff, honouring Retry-After, always inside the turn's time budget
         public int MaxRetries { get; set; } = 4;
+        // optional reasoning effort of the OpenAI-compatible endpoint (e.g. low, medium, high), sent as reasoning_effort only when set
+        public string? ReasoningEffort { get; set; }
         public string Audience { get; set; } = AssistantAudiences.TestOrganizations;
         // a real provider runs only against a database listed here (comma separated); TOP4HoneyChainsDb never belongs here
         public string AllowedDatabases { get; set; } = "";

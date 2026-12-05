@@ -25,6 +25,8 @@ namespace TOP4HoneyChains.Web.Services.Assistant
         {
             if (!_startup.Allowed)
                 return;
+            // the first run a few minutes after the start, not while the application (or a migration) is still coming up
+            await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
             while (!stoppingToken.IsCancellationRequested)
             {
                 try

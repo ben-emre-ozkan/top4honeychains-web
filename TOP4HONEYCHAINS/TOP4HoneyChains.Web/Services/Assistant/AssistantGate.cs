@@ -84,18 +84,22 @@ namespace TOP4HoneyChains.Web.Services.Assistant
         }
     }
 
-    // Every assistant endpoint answers 404 unless the gate lets the current user in (brief rule 7: off means no trace)
-    public class RequireAssistantAttribute : Attribute, IAsyncActionFilter
+    // Every assistant endpoint answers 404 unless the gate lets the current user in (brief rule 7: off means no trace). An
+    // authorization filter ordered before the antiforgery check, so a POST is a 404 as well.
+    public class RequireAssistantAttribute : Attribute, IAsyncAuthorizationFilter, IOrderedFilter
     {
-        public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+        public int Order => -1000;
+
+        public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
         {
             var gate = context.HttpContext.RequestServices.GetRequiredService<AssistantGate>();
-            if (await gate.ForCurrentAsync() == null)
-            {
-                context.Result = new NotFoundResult();
+            if (await gate.ForCurrentAsync() != null)
                 return;
-            }
-            await next();
+            context.Result = new NotFoundResult();
+            // a GET shows the site's usual 404 page; a POST would be re-executed as a POST to the status page and fail its
+            // antiforgery check (400), so it gets a plain 404
+            if (!HttpMethods.IsGet(context.HttpContext.Request.Method) && context.HttpContext.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>() is { } pages)
+                pages.Enabled = false;
         }
     }
 }

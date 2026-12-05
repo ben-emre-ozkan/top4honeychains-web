@@ -72,6 +72,8 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Model
                 ["messages"] = messages,
                 ["max_tokens"] = request.MaxOutputTokens
             };
+            if (!string.IsNullOrWhiteSpace(_options.ReasoningEffort))
+                body["reasoning_effort"] = _options.ReasoningEffort.Trim();
             if (request.Tools.Count > 0)
             {
                 body["tools"] = new JsonArray(request.Tools.Select(t => (JsonNode)new JsonObject
@@ -188,7 +190,11 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Model
                 _ => calls.Count > 0 ? StopKind.ToolUse : StopKind.Other
             };
             int Usage(string name) => root["usage"]?[name] is JsonValue u && u.TryGetValue<int>(out var i) ? i : 0;
-            return new ModelResponse(content, calls, stop, Usage("prompt_tokens"), Usage("completion_tokens"),
+            // a reasoning model bills its thinking as output: total_tokens can exceed prompt + completion, so the billed output
+            // is total - prompt when that is larger (the usage log and the cost per task use this number)
+            var prompt = Usage("prompt_tokens");
+            var output = Math.Max(Usage("completion_tokens"), Usage("total_tokens") - prompt);
+            return new ModelResponse(content, calls, stop, prompt, output,
                 message?.ToJsonString(), root["model"]?.ToString());
         }
     }

@@ -271,24 +271,28 @@ namespace TOP4HoneyChains.Web
         private static void AddAssistant(WebApplicationBuilder builder)
         {
             builder.Services.Configure<TOP4HoneyChains.Web.Services.Assistant.AssistantOptions>(builder.Configuration.GetSection("Assistant"));
-            var options = builder.Configuration.GetSection("Assistant").Get<TOP4HoneyChains.Web.Services.Assistant.AssistantOptions>() ?? new();
-            var switchedOn = builder.Configuration.GetSection("Features").Get<FeatureFlags>()?.Assistant == true;
-            string? refusal = null;
-            if (switchedOn)
+            // decided once from the final configuration (resolved at the start of the pipeline, so a wrong setting stops the start)
+            builder.Services.AddSingleton(sp =>
             {
+                var config = sp.GetRequiredService<IConfiguration>();
+                var options = config.GetSection("Assistant").Get<TOP4HoneyChains.Web.Services.Assistant.AssistantOptions>() ?? new();
+                var switchedOn = config.GetSection("Features").Get<FeatureFlags>()?.Assistant == true;
+                if (!switchedOn)
+                    return new TOP4HoneyChains.Web.Services.Assistant.AssistantStartup(false, null);
                 var errors = options.StartErrors().ToList();
                 if (errors.Count > 0)
                     throw new InvalidOperationException("Assistant configuration: " + string.Join(" ", errors));
-                refusal = options.GuardRefusal(TOP4HoneyChains.Web.Services.Assistant.AssistantOptions.DatabaseOf(builder.Configuration.GetConnectionString("DefaultConnection")));
-            }
-            builder.Services.AddSingleton(new TOP4HoneyChains.Web.Services.Assistant.AssistantStartup(switchedOn, refusal));
+                return new TOP4HoneyChains.Web.Services.Assistant.AssistantStartup(true,
+                    options.GuardRefusal(TOP4HoneyChains.Web.Services.Assistant.AssistantOptions.DatabaseOf(config.GetConnectionString("DefaultConnection"))));
+            });
             builder.Services.AddSingleton<TOP4HoneyChains.Web.Services.Assistant.AssistantTables>();
             builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.AssistantGate>();
             // own context, no AuditInterceptor: conversations never reach the audit chain (brief rule 8)
             builder.Services.AddDbContext<TOP4HoneyChains.Web.Services.Assistant.AssistantDbContext>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
             builder.Services.AddSingleton<TOP4HoneyChains.Web.Services.Assistant.Model.FakeScript>();
             builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.Model.FakeAssistantModel>();
-            builder.Services.AddHttpClient<TOP4HoneyChains.Web.Services.Assistant.Model.OpenAICompatibleModel>(c => c.Timeout = TimeSpan.FromSeconds(Math.Max(5, options.TimeoutSeconds)));
+            builder.Services.AddHttpClient<TOP4HoneyChains.Web.Services.Assistant.Model.OpenAICompatibleModel>((sp, c) =>
+                c.Timeout = TimeSpan.FromSeconds(Math.Max(5, sp.GetRequiredService<IOptions<TOP4HoneyChains.Web.Services.Assistant.AssistantOptions>>().Value.TimeoutSeconds)));
             builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.Model.AssistantModelFactory>();
             foreach (var tool in new[]
                      {
