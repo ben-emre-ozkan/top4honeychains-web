@@ -23,6 +23,15 @@
 - Never connect to production or any other remote server or database (e.g. `SAHINAYDIN-PC`). The only allowed git remote is `git push` to `origin`.
 - Package registries (nuget.org, npm) are allowed for development dependencies (restore, tools such as smtp4dev); the rule above is about production and remote servers and databases only.
 
+## Assistant: data and provider rules (branch feat/assistant, docs/design/assistant-brief.md section 6)
+- The model provider's API may be called, only through the assistant's own model layer and alias vault (`Services/Assistant/`). Never paste database rows, personal data or passwords into a prompt, a test script or a report.
+- `TOP4HoneyChainsDb` holds real personal data. The assistant with a real provider never runs against it: with a provider other than `Fake`, `Features:Assistant` is honoured only when the database name is listed in `Assistant:AllowedDatabases` (startup guard).
+- Development database: the LocalDB database `TOP4HoneyChainsAssistant`, built like a fresh installation (install scripts, all migrations, then `create-test-set`), so it holds only reference data and the TEST cast. Never print the generated passwords; they stay in the folder the command writes.
+- `run-assistant.ps1` (repo root, modelled on `run-demo.ps1`) starts the app on port 5256 against that database with the switch on and the fake SMS provider; it reads the provider and the key from user-secrets or the environment and falls back to `Fake`.
+- The key (`Assistant:ApiKey`) lives in user-secrets or an environment variable only; never in a tracked file, a log or a report.
+- Measurement runs use the E2E database only (brief section 9).
+- This branch is not merged into `main` and not tagged until the owner decides (brief section 10).
+
 ## Database changes
 - Business tables are database-first. EF migrations cover Identity tables only.
 - Every schema change is a new numbered SQL script in `db/migrations/` (`001_description.sql`, `002_…`). Scripts must be:
