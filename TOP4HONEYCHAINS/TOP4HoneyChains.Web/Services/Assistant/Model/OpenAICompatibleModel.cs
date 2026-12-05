@@ -105,7 +105,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Model
                 if ((response.StatusCode == HttpStatusCode.TooManyRequests || response.StatusCode == HttpStatusCode.ServiceUnavailable)
                     && attempt < _options.MaxRetries)
                 {
-                    var wait = RetryAfter(response) ?? TimeSpan.FromSeconds(Math.Pow(2, attempt));
+                    var wait = RetryAfter(response) ?? RetryDelay(text) ?? TimeSpan.FromSeconds(Math.Pow(2, attempt));
                     _log.LogInformation("Assistant provider answered {Status}; retry {Attempt} in {Seconds} s", status, attempt + 1, (int)wait.TotalSeconds);
                     try
                     {
@@ -133,6 +133,14 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Model
                 return wait < TimeSpan.Zero ? TimeSpan.Zero : wait;
             }
             return null;
+        }
+
+        // Gemini's endpoint gives the wait in the body (google.rpc.RetryInfo "retryDelay": "37s"), not in a Retry-After header
+        public static TimeSpan? RetryDelay(string text)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(text ?? "", @"""retryDelay""\s*:\s*""(\d+(?:\.\d+)?)s""");
+            return m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var s)
+                ? TimeSpan.FromSeconds(Math.Min(s, 300)) : null;
         }
 
         private static string? ErrorType(string text)

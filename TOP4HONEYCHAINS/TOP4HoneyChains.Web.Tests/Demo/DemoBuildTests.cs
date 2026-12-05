@@ -63,7 +63,16 @@ namespace TOP4HoneyChains.Web.Tests.Demo
             _output = output;
         }
 
-        private static string LocalAppData => DemoReference.RepoFile("TOP4HONEYCHAINS", "TOP4HoneyChains.Web", "App_Data");
+        // the uploaded files of the local database; a checkout without them (a git worktree) has none to compare, so the file part
+        // of the scan is skipped there and the database part still runs
+        private static string? LocalAppData
+        {
+            get
+            {
+                try { return DemoReference.RepoFile("TOP4HONEYCHAINS", "TOP4HoneyChains.Web", "App_Data"); }
+                catch (FileNotFoundException) { return null; }
+            }
+        }
 
         [Fact]
         public async Task The_demo_contains_no_data_of_the_local_database()
