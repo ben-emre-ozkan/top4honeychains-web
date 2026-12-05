@@ -10809,4 +10809,28 @@
   <data name="TEST- is kept for the seals of the test set." xml:space="preserve">
     <value>TEST- öneki test setinin mühürlerine ayrılmıştır.</value>
   </data>
+  <data name="Assistant.TooLong" xml:space="preserve">
+    <value>Lütfen en fazla 2000 karakterlik bir mesaj yazın.</value>
+  </data>
+  <data name="Assistant.Budget" xml:space="preserve">
+    <value>Asistan bugün kuruluşunuz için sınıra ulaştı. Şimdilik lütfen sayfaları kullanın.</value>
+  </data>
+  <data name="Assistant.NotFound" xml:space="preserve">
+    <value>Bu konuşma artık açılamıyor. Lütfen yeni bir konuşma başlatın.</value>
+  </data>
+  <data name="Assistant.Blocked" xml:space="preserve">
+    <value>Asistan bu mesajı güvenli biçimde gönderemedi. Lütfen isimler yerine numaralarla yeniden yazın ya da sayfaları kullanın.</value>
+  </data>
+  <data name="Assistant.Timeout" xml:space="preserve">
+    <value>Asistanın yanıtı çok uzun sürdü. Lütfen yeniden deneyin ya da sayfaları kullanın.</value>
+  </data>
+  <data name="Assistant.Failed" xml:space="preserve">
+    <value>Asistan şu anda kullanılamıyor. Lütfen sayfaları kullanın.</value>
+  </data>
+  <data name="Assistant.NoAnswer" xml:space="preserve">
+    <value>Asistanın buna bir yanıtı yok. Lütfen başka sözcüklerle sorun ya da sayfaları kullanın.</value>
+  </data>
+  <data name="Assistant.Busy" xml:space="preserve">
+    <value>Kısa sürede çok sayıda mesaj gönderdiniz. Lütfen biraz bekleyin ya da sayfaları kullanın.</value>
+  </data>
 </root>

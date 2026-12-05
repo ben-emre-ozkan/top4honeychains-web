@@ -19,6 +19,8 @@ namespace TOP4HoneyChains.Web.Services.OrgModel
         public bool CustodyIntake { get; set; }
         // D-87: consumer accounts (sign-up, the consumer area, saving honeys, feedback); off until the consumer notice is approved
         public bool ConsumerAccounts { get; set; }
+        // D-113: the chat assistant (branch feat/assistant); off = no trace (docs/design/assistant.md)
+        public bool Assistant { get; set; }
     }
 
     public record ActiveMembership(

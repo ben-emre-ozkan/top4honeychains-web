@@ -77,10 +77,10 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                     title = bk != null && await AddBeekeeperAsync(ctx, bk) ? Personal.Beekeeper(bk, Fields.Name, AliasKinds.Person) : null;
                     detail = bk != null ? Personal.Beekeeper(bk, Fields.RegistryNumber, AliasKinds.Number) : null;
                 }
-                else if (i.Kind == "Evidence" || i.Kind == "Results")
-                    detail = i.Detail == null ? null : new Untrusted(i.Detail);
-                else if (i.Kind == "Request")
-                    title = null;   // a data-subject request names a person the platform holds no key for
+                else if (i.Kind is "Evidence" or "Results" or "Correction")
+                    detail = i.Detail == null ? null : new Untrusted(i.Detail);   // reasons typed by people
+                else if (i.Kind is "Request" or "Registry")
+                    title = null;   // a data-subject's name or a holding number the item does not key to a beekeeper in scope
                 else if (i.Kind == "Feedback" && TrailingId(i.Url) is int feedbackId)
                 {
                     var f = await db.ConsumerFeedback.AsNoTracking().Where(x => x.FeedbackId == feedbackId)
@@ -88,7 +88,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                     var consumer = f == null ? null : ctx.Vault.Scope.EntityOf(EntityTypes.Consumer, Fields.Pseudonym, f.Pseudonym);
                     title = new { consumer = consumer == null ? null : new Personal(consumer, Fields.Pseudonym, AliasKinds.Person), batch = f?.Batch };
                 }
-                rows.Add(new { kind = i.Kind, record_kind = i.TitleKind, title, detail, since = Day(i.Since), waiting_because = i.Waiting, link = new RouteRef("work", i.Url) });
+                rows.Add(new { kind = i.Kind, record_kind = i.TitleKind, title, detail, since = Day(i.Since), waiting_because = i.Waiting, link = new RouteRef("work", i.Kind + "|" + i.Url) });
             }
             return new { count = items.Count, shown = rows.Count, items = rows };
         }

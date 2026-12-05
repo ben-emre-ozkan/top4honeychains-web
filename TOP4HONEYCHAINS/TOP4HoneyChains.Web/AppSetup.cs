@@ -111,9 +111,10 @@ namespace TOP4HoneyChains.Web
             builder.Services.AddScoped<StorefrontService>();
             builder.Services.AddScoped<StorefrontPage>();
             builder.Services.AddScoped<MyWorkService>();
-            builder.Services.AddScoped<PlantBatchService>();
+            builder.Services.AddScoped<PlantBatchService>();   // D-88: "New batch" of the processing or packing organization
             builder.Services.AddScoped<ConsumerFeedbackAccess>();   // shared by the feedback pages and the assistant
-            builder.Services.AddScoped<BeekeeperLookup>();          // shared by the delivery form and the assistant   // D-88: "New batch" of the processing or packing organization
+            builder.Services.AddScoped<BeekeeperLookup>();          // shared by the delivery form and the assistant
+            builder.Services.AddScoped<IntakeAccess>();             // shared by the delivery page and the assistant's links
             builder.Services.AddScoped<ISmsSender, LoggingSmsSender>();
             // D-78 P1 (D78-SPEC 5): SMS through a provider chosen in Sms:Provider (Fake, Logging, Netgsm, IletiMerkezi), one-time codes.
             // The application refuses to start with an invalid SMS configuration (e.g. the fake provider in Production without Sms:AllowFake).
@@ -167,6 +168,7 @@ namespace TOP4HoneyChains.Web
             builder.Services.Configure<RetentionOptions>(builder.Configuration.GetSection("Retention"));
             builder.Services.AddScoped<RetentionService>();
             builder.Services.AddHostedService<RetentionScheduler>();
+            AddAssistant(builder);
             builder.Services.AddScoped<ComplianceService>();
             builder.Services.AddScoped<IAuthorizationHandler, TOP4HoneyChains.Web.Filters.BeekeeperSelfHandler>();
             // D-87: consumer accounts (Features:ConsumerAccounts) and the rate limits of sign-up, sign-in and feedback. The app does not resolve
@@ -178,6 +180,9 @@ namespace TOP4HoneyChains.Web
                     new() { PermitLimit = Math.Max(1, permits), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 };
                 // the limits come from the options when a limiter is first created (the configuration is complete by then)
                 static ConsumerOptions Limits(HttpContext ctx) => ctx.RequestServices.GetRequiredService<IOptionsMonitor<ConsumerOptions>>().CurrentValue;
+                static TOP4HoneyChains.Web.Services.Assistant.AssistantOptions AssistantLimits(HttpContext ctx) =>
+                    ctx.RequestServices.GetRequiredService<IOptionsMonitor<TOP4HoneyChains.Web.Services.Assistant.AssistantOptions>>().CurrentValue;
+                static string AccountOf(HttpContext ctx) => ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous";
                 builder.Services.AddRateLimiter(o =>
                 {
                     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -190,10 +195,34 @@ namespace TOP4HoneyChains.Web
                         ctx => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
                             ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous", _ => PerMinute(Limits(ctx).FeedbackPerAccountPerMinute)));
                     // ... and a global ceiling for all accounts together
-                    o.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+                    o.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.CreateChained(
+                        System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
                         ctx.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName == TOP4HoneyChains.Web.Controllers.ConsumerController.RateFeedback
                             ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("feedback-all", _ => PerMinute(Limits(ctx).FeedbackPerMinute))
-                            : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("none"));
+                            : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("none")),
+                        // the assistant: the daily window per account (the 5-minute window is its endpoint policy below)
+                        System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+                        ctx.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName == TOP4HoneyChains.Web.Controllers.AssistantController.RatePolicy
+                            ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("assistant-day:" + AccountOf(ctx), _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                                { PermitLimit = Math.Max(1, AssistantLimits(ctx).MessagesPerDay), Window = TimeSpan.FromDays(1), QueueLimit = 0 })
+                            : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("none")));
+                    // D-113: the assistant per account, 5-minute window (Assistant:MessagesPer5Minutes)
+                    o.AddPolicy(TOP4HoneyChains.Web.Controllers.AssistantController.RatePolicy,
+                        ctx => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("assistant:" + AccountOf(ctx), _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                            { PermitLimit = Math.Max(1, AssistantLimits(ctx).MessagesPer5Minutes), Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
+                    // over the assistant's limits: a short friendly message as JSON, never an error page
+                    o.OnRejected = async (context, ct) =>
+                    {
+                        var http = context.HttpContext;
+                        if (http.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName != TOP4HoneyChains.Web.Controllers.AssistantController.RatePolicy)
+                            return;
+                        var l = http.RequestServices.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<SharedResource>>();
+                        await http.Response.WriteAsJsonAsync(new
+                        {
+                            outcome = TOP4HoneyChains.Web.Services.Assistant.TurnOutcomes.RateLimited, blocks = Array.Empty<object>(),
+                            notice = l["Assistant.Busy"].Value, fallback = new { href = "/MyWork/Index", label = l["Work.Title"].Value }
+                        }, ct);
+                    };
                 });
             }
             builder.Services.AddAuthorization(options =>
@@ -236,8 +265,53 @@ namespace TOP4HoneyChains.Web
             return localizationOptions;
         }
 
+        // D-113 (docs/design/assistant.md): the chat assistant. Features:Assistant (default false) switches it on; with a real provider
+        // the startup guard also needs the database in Assistant:AllowedDatabases. Off leaves no trace: the endpoints answer 404, no
+        // menu entry, no provider call, and nothing reads the assistant's tables (the application starts without them).
+        private static void AddAssistant(WebApplicationBuilder builder)
+        {
+            builder.Services.Configure<TOP4HoneyChains.Web.Services.Assistant.AssistantOptions>(builder.Configuration.GetSection("Assistant"));
+            var options = builder.Configuration.GetSection("Assistant").Get<TOP4HoneyChains.Web.Services.Assistant.AssistantOptions>() ?? new();
+            var switchedOn = builder.Configuration.GetSection("Features").Get<FeatureFlags>()?.Assistant == true;
+            string? refusal = null;
+            if (switchedOn)
+            {
+                var errors = options.StartErrors().ToList();
+                if (errors.Count > 0)
+                    throw new InvalidOperationException("Assistant configuration: " + string.Join(" ", errors));
+                refusal = options.GuardRefusal(TOP4HoneyChains.Web.Services.Assistant.AssistantOptions.DatabaseOf(builder.Configuration.GetConnectionString("DefaultConnection")));
+            }
+            builder.Services.AddSingleton(new TOP4HoneyChains.Web.Services.Assistant.AssistantStartup(switchedOn, refusal));
+            builder.Services.AddSingleton<TOP4HoneyChains.Web.Services.Assistant.AssistantTables>();
+            builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.AssistantGate>();
+            // own context, no AuditInterceptor: conversations never reach the audit chain (brief rule 8)
+            builder.Services.AddDbContext<TOP4HoneyChains.Web.Services.Assistant.AssistantDbContext>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+            builder.Services.AddSingleton<TOP4HoneyChains.Web.Services.Assistant.Model.FakeScript>();
+            builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.Model.FakeAssistantModel>();
+            builder.Services.AddHttpClient<TOP4HoneyChains.Web.Services.Assistant.Model.OpenAICompatibleModel>(c => c.Timeout = TimeSpan.FromSeconds(Math.Max(5, options.TimeoutSeconds)));
+            builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.Model.AssistantModelFactory>();
+            foreach (var tool in new[]
+                     {
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.MyWorkTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.MyAreasTool),
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.FindBeekeeperTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.LotStatusTool),
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.BatchStatusTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.LabResultsTool),
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ListRecordsTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.FeedbackListTool),
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ExplainTermTool)
+                     })
+                builder.Services.AddSingleton(typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.IAssistantTool), tool);
+            builder.Services.AddSingleton<TOP4HoneyChains.Web.Services.Assistant.Tools.AssistantToolRegistry>();
+            builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.Privacy.ScopeDirectoryBuilder>();
+            builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.RouteLinker>();
+            builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.ReplyRenderer>();
+            builder.Services.AddScoped<TOP4HoneyChains.Web.Services.Assistant.AssistantService>();
+            builder.Services.AddHostedService<TOP4HoneyChains.Web.Services.Assistant.AssistantRetention>();
+        }
+
         public static void UsePipeline(WebApplication app, RequestLocalizationOptions localizationOptions)
         {
+            // the startup guard's refusal (never a key or a value)
+            if (app.Services.GetRequiredService<TOP4HoneyChains.Web.Services.Assistant.AssistantStartup>() is { SwitchedOn: true, Refusal: { } refused })
+                app.Logger.LogWarning("Features:Assistant is on but the assistant stays off: {Reason}", refused);
 
             // D-88: the phone page's link, printed once the addresses are known (fake provider outside Production only)
             if (TOP4HoneyChains.Web.Services.Messaging.PhonePage.Available(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TOP4HoneyChains.Web.Services.Messaging.SmsOptions>>().Value, app.Environment))

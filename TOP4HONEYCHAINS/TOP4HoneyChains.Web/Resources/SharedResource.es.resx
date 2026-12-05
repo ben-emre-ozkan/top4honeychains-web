@@ -10933,4 +10933,28 @@
   <data name="TEST- is kept for the seals of the test set." xml:space="preserve">
     <value>TEST- está reservado para los precintos del conjunto de prueba.</value>
   </data>
+  <data name="Assistant.TooLong" xml:space="preserve">
+    <value>Please write a message of at most 2000 characters.</value>
+  </data>
+  <data name="Assistant.Budget" xml:space="preserve">
+    <value>The assistant has reached today's limit for your organization. Please use the pages for now.</value>
+  </data>
+  <data name="Assistant.NotFound" xml:space="preserve">
+    <value>This conversation is not available. Please start a new one.</value>
+  </data>
+  <data name="Assistant.Blocked" xml:space="preserve">
+    <value>The assistant could not send this message safely. Please write it again with numbers instead of names, or use the pages.</value>
+  </data>
+  <data name="Assistant.Timeout" xml:space="preserve">
+    <value>The assistant took too long to answer. Please try again, or use the pages.</value>
+  </data>
+  <data name="Assistant.Failed" xml:space="preserve">
+    <value>The assistant is not available right now. Please use the pages.</value>
+  </data>
+  <data name="Assistant.NoAnswer" xml:space="preserve">
+    <value>The assistant has no answer to this. Please ask in other words, or use the pages.</value>
+  </data>
+  <data name="Assistant.Busy" xml:space="preserve">
+    <value>You have sent many messages in a short time. Please wait a little, or use the pages.</value>
+  </data>
 </root>
