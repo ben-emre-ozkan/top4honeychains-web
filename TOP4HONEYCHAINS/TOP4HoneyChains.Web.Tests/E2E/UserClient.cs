@@ -69,6 +69,15 @@ namespace TOP4HoneyChains.Web.Tests.E2E
             return m.Groups[1].Value;
         }
 
+        // D-113: a JSON POST with the antiforgery token in the request header (as the assistant's panel sends it)
+        public async Task<HttpResponseMessage> PostJsonAsync(string url, string json, string tokenFrom)
+        {
+            var token = await TokenAsync(tokenFrom);
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+            request.Headers.Add("RequestVerificationToken", token);
+            return await _http.SendAsync(request);
+        }
+
         // D-91: a form token taken now and posted later (an out-of-date page in another tab)
         public Task<string> FormTokenAsync(string fromUrl) => TokenAsync(fromUrl);
 

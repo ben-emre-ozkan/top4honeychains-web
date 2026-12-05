@@ -67,11 +67,19 @@ namespace TOP4HoneyChains.Web.Tests.E2E
                 ["Consumers:SignInPerMinute"] = "100000",
                 ["Consumers:SignUpPerMinute"] = "10000",
                 ["Consumers:FeedbackPerMinute"] = "10000",
-                ["Consumers:FeedbackPerAccountPerMinute"] = "1000"
+                ["Consumers:FeedbackPerAccountPerMinute"] = "1000",
+                // D-113: the test host loads user-secrets (Development), which may hold a real provider's key; tests always use Fake
+                ["Assistant:Provider"] = "Fake"
             };
             AddSettings(settings);
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings));
-            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(Clock);
+                // D-113: no test ever reaches a model provider, whatever the configuration says
+                services.AddHttpClient<TOP4HoneyChains.Web.Services.Assistant.Model.OpenAICompatibleModel>()
+                    .ConfigurePrimaryHttpMessageHandler(() => new NoProviderCalls());
+            });
         }
 
         public virtual async Task InitializeAsync()
@@ -191,6 +199,18 @@ namespace TOP4HoneyChains.Web.Tests.E2E
                 db.Memberships.Add(new Membership { OrgId = orgId, UserId = userId, OrgRole = role, Status = MembershipStatus.Active, GrantedAt = DateTime.UtcNow });
                 return await db.SaveChangesAsync();
             });
+    }
+
+    // D-113: the primary handler of the real assistant adapter in tests: any outbound request fails the test
+    public sealed class NoProviderCalls : HttpMessageHandler
+    {
+        public static int Attempts;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Attempts);
+            throw new InvalidOperationException("A test tried to call a model provider.");
+        }
     }
 
     // The system clock plus an offset the tests can move
