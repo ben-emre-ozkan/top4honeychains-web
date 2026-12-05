@@ -275,21 +275,8 @@ namespace TOP4HoneyChains.Web.Controllers
             return PhysicalFile(path, FileStore.ContentTypeOf(path), intake.FormOriginalFileName);
         }
 
-        private async Task<bool> MaySeeIntakeAsync(LotIntake intake)
-        {
-            if (_current.IsPlatformAdmin)
-                return true;
-            var active = await _current.GetAsync();
-            if (active == null)
-                return false;
-            if (intake.ReceivingOrgId == active.OrgId)
-                return true;
-            var batchIds = await _context.FinalHoneyProductionDetails.Where(d => d.RawHoneyProductionId == intake.RawHoneyProductionId)
-                .Select(d => d.FinalHoneyProductionId).Distinct().ToListAsync();
-            foreach (var b in batchIds)
-                if (await _resp.BatchOwnerAsync(b) == active.OrgId)
-                    return true;
-            return false;
-        }
+        // the rule lives in IntakeAccess (shared with the assistant's links)
+        private Task<bool> MaySeeIntakeAsync(LotIntake intake) =>
+            HttpContext.RequestServices.GetRequiredService<IntakeAccess>().MaySeeAsync(intake.ReceivingOrgId, intake.RawHoneyProductionId);
     }
 }
