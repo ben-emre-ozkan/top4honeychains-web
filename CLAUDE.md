@@ -28,6 +28,7 @@
 - `TOP4HoneyChainsDb` holds real personal data. The assistant with a real provider never runs against it: with a provider other than `Fake`, `Features:Assistant` is honoured only when the database name is listed in `Assistant:AllowedDatabases` (startup guard).
 - Development database: the LocalDB database `TOP4HoneyChainsAssistant`, built like a fresh installation (install scripts, all migrations, then `create-test-set`), so it holds only reference data and the TEST cast. Never print the generated passwords; they stay in the folder the command writes.
 - `run-assistant.ps1` (repo root, modelled on `run-demo.ps1`) starts the app on port 5256 against that database with the switch on and the fake SMS provider; it reads the provider and the key from user-secrets or the environment and falls back to `Fake`.
+- A provider's free tier may use submitted content to improve its products and let people review it. The rule is the same on every tier: only test data and aliases ever go to a provider.
 - The key (`Assistant:ApiKey`) lives in user-secrets or an environment variable only; never in a tracked file, a log or a report.
 - Measurement runs use the E2E database only (brief section 9).
 - This branch is not merged into `main` and not tagged until the owner decides (brief section 10).
