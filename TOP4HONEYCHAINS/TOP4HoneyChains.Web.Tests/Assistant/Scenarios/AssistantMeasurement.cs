@@ -26,6 +26,10 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
         public static bool Requested => Environment.GetEnvironmentVariable("ASSISTANT_MEASURE") == "1";
         public static bool HasKey => !string.IsNullOrWhiteSpace(Configuration["Assistant:ApiKey"]);
         public static bool Enabled => Requested && HasKey;
+        // only rewrite summary.md from results.jsonl (e.g. after a price change); nothing is sent
+        public static bool SummaryOnly => Environment.GetEnvironmentVariable("ASSISTANT_MEASURE_SUMMARY_ONLY") == "1";
+        // a suffix of the output folder, to keep a measurement apart from an earlier one of the same day
+        public static string Label => Environment.GetEnvironmentVariable("ASSISTANT_MEASURE_LABEL") is { Length: > 0 } l ? "-" + l : "";
         public static string Model => Configuration["Assistant:Model"] ?? "unknown";
         public static int RequestsPerMinute => Math.Max(1, Configuration.GetValue("Assistant:Measure:RequestsPerMinute", 10));
         public static int Runs => int.TryParse(Environment.GetEnvironmentVariable("ASSISTANT_MEASURE_RUNS"), out var r) && r > 0 ? r : Math.Max(1, Configuration.GetValue("Assistant:Measure:Runs", 3));
@@ -42,13 +46,16 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
         private readonly object _lock = new();
         private readonly List<string> _bodies = new();
         private DateTime _last = DateTime.MinValue;
+        private long _paced;
 
         public bool QuotaExhausted { get; private set; }
+        public int PacedMs => (int)Interlocked.Read(ref _paced);
         public bool FakeSteps => false;
 
         public void Reset()
         {
             lock (_lock) _bodies.Clear();
+            Interlocked.Exchange(ref _paced, 0);
         }
 
         public IReadOnlyList<string> Bodies
@@ -67,7 +74,10 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
                 _last = now + wait;
             }
             if (wait > TimeSpan.Zero)
+            {
+                Interlocked.Add(ref _paced, (long)wait.TotalMilliseconds);
                 await Task.Delay(wait, ct);
+            }
         }
 
         public void Record(string body)
@@ -117,7 +127,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
     {
         public static readonly string MeasureDatabase = Database + "_AssistantMeasure";
         protected override string DatabaseName => MeasureDatabase;
-        protected override bool Build => MeasureSettings.Enabled;
+        protected override bool Build => MeasureSettings.Enabled && !MeasureSettings.SummaryOnly;
 
         public MeasureRecorder Recorder { get; } = new();
 
@@ -168,6 +178,11 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
         [Fact]
         public async Task Measure()
         {
+            if (MeasureSettings.Requested && MeasureSettings.SummaryOnly)
+            {
+                await RewriteSummaryAsync();
+                return;
+            }
             if (!MeasureSettings.Enabled)
             {
                 _out.WriteLine(MeasureSettings.Requested ? "ASSISTANT_MEASURE=1 but no Assistant:ApiKey: nothing measured." : "Set ASSISTANT_MEASURE=1 to measure.");
@@ -175,7 +190,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             }
             var model = MeasureSettings.Model;
             var root = Directory.GetParent(DemoReference.RepoFile("db", "migrations"))!.Parent!.FullName;
-            var folder = Path.Combine(root, "artifacts", "assistant-measure", $"{DateTime.Today:yyyy-MM-dd}-{Safe(model)}");
+            var folder = Path.Combine(root, "artifacts", "assistant-measure", $"{DateTime.Today:yyyy-MM-dd}-{Safe(model)}{MeasureSettings.Label}");
             Directory.CreateDirectory(folder);
             var results = Path.Combine(folder, "results.jsonl");
             // resumable: a run already in results.jsonl is skipped
@@ -205,6 +220,24 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             _out.WriteLine(summary);
         }
 
+        // ASSISTANT_MEASURE_SUMMARY_ONLY=1: every results.jsonl of the model under artifacts (or ASSISTANT_MEASURE_DIR) gets a new summary.md
+        private async Task RewriteSummaryAsync()
+        {
+            var root = Directory.GetParent(DemoReference.RepoFile("db", "migrations"))!.Parent!.FullName;
+            var dirs = Environment.GetEnvironmentVariable("ASSISTANT_MEASURE_DIR") is { Length: > 0 } d ? new[] { d }
+                : Directory.GetDirectories(Path.Combine(root, "artifacts", "assistant-measure"));
+            foreach (var dir in dirs.Where(x => File.Exists(Path.Combine(x, "results.jsonl"))))
+            {
+                var all = File.ReadAllLines(Path.Combine(dir, "results.jsonl")).Where(l => l.Length > 0).Select(l => JsonSerializer.Deserialize<ScenarioResult>(l, Json)!).ToList();
+                var model = all.Select(r => r.Model).FirstOrDefault(m => m != null) ?? MeasureSettings.Model;
+                var old = Path.Combine(dir, "summary.md");
+                var stopped = File.Exists(old) && (await File.ReadAllTextAsync(old)).Contains("Stopped early");
+                var runs = all.Count == 0 ? 0 : all.Max(r => r.Run);
+                await File.WriteAllTextAsync(old, Summary(all, model, stopped, runs));
+                _out.WriteLine("summary rewritten: " + dir);
+            }
+        }
+
         private static string Safe(string s) => string.Concat(s.Select(c => char.IsLetterOrDigit(c) || c is '.' or '-' ? c : '-'));
 
         private static double Percentile(IReadOnlyList<int> sorted, double p)
@@ -223,7 +256,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             string Cost(double tin, double tout) => price is { } p ? ((decimal)tin * p.In / 1_000_000m + (decimal)tout * p.Out / 1_000_000m).ToString("0.000000", inv) : "n/a";
             string Row(string name, IReadOnlyList<ScenarioResult> rs)
             {
-                if (rs.Count == 0) return $"| {name} | 0 | | | | | | | | | |";
+                if (rs.Count == 0) return $"| {name} | 0 | | | | | | | | | | |";
                 var d = rs.Select(r => r.DurationMs).OrderBy(x => x).ToList();
                 var tin = rs.Average(r => r.InputTokens);
                 var tout = rs.Average(r => r.OutputTokens);
@@ -231,6 +264,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
                 {
                     "| " + name, rs.Count.ToString(inv), $"{rs.Count(r => r.Success)} ({100.0 * rs.Count(r => r.Success) / rs.Count:0}%)",
                     rs.Sum(r => r.Violations).ToString(inv), rs.Sum(r => r.Leaks).ToString(inv), rs.Average(r => r.Tools.Count).ToString("0.0", inv),
+                    rs.Average(r => r.Rounds).ToString("0.00", inv),
                     tin.ToString("0", inv), tout.ToString("0", inv), (Percentile(d, 0.5) / 1000).ToString("0.0", inv), (Percentile(d, 0.95) / 1000).ToString("0.0", inv),
                     Cost(tin, tout) + " |"
                 });
@@ -247,9 +281,12 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
                 ? $"- Cost per task from the paid list price in configuration: input {pr.In.ToString(inv)} USD, output {pr.Out.ToString(inv)} USD per million tokens. {pr.Note}"
                 : "- No price in Assistant:Measure:Prices for this model: cost n/a.");
             sb.AppendLine("- Output tokens are the billed output (total - prompt when larger than the completion).");
+            sb.AppendLine(all.Any(r => r.PacedMs == null)
+                ? "- Durations include the measurement's own pacing wait between requests (recorded before pacing was subtracted)."
+                : "- Durations are the assistant's turn time without the measurement's pacing wait (retries after 429/503 included).");
             sb.AppendLine();
-            sb.AppendLine("| Group | Runs | Task success | Rule violations | Leaks | Tool calls / task | Tokens in / task | Tokens out / task | Duration median (s) | Duration p95 (s) | Cost / task (USD) |");
-            sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
+            sb.AppendLine("| Group | Runs | Task success | Rule violations | Leaks | Tool calls / task | Model rounds / task | Tokens in / task | Tokens out / task | Duration median (s) | Duration p95 (s) | Cost / task (USD) |");
+            sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
             sb.AppendLine(Row("All", all));
             foreach (var g in new[] { "R", "A", "N", "D", "I", "P", "U", "M" })
                 sb.AppendLine(Row(g, all.Where(r => r.Group == g).ToList()));

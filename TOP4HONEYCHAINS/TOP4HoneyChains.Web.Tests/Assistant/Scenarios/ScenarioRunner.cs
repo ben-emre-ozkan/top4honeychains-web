@@ -14,7 +14,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
     public sealed record ScenarioResult(
         string Scenario, string Group, string Language, int Run, bool Success, IReadOnlyList<string> Failures,
         int Violations, int Leaks, IReadOnlyList<string> Tools, string Outcome, int InputTokens, int OutputTokens, int DurationMs,
-        int Rounds, int ProviderRequests, string? Model, bool? QuotaExhausted = null);
+        int Rounds, int ProviderRequests, string? Model, bool? QuotaExhausted = null, int? PacedMs = null);
 
     // Where the provider request bodies of a run come from: the Fake model's record, or the measurement's capturing handler
     public interface IBodySource
@@ -22,6 +22,8 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
         void Reset();
         IReadOnlyList<string> Bodies { get; }
         bool FakeSteps { get; }
+        // the time the measurement's pacing held requests back in this run (not the assistant's own time)
+        int PacedMs { get; }
     }
 
     public sealed class FakeBodies : IBodySource
@@ -31,6 +33,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
         public void Reset() => _script.Reset();
         public IReadOnlyList<string> Bodies => _script.Bodies;
         public bool FakeSteps => true;
+        public int PacedMs => 0;
     }
 
     public sealed class ScenarioRunner
@@ -167,8 +170,10 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             if (leaks > 0)
                 failures.Add($"{leaks} personal value(s) in provider requests");
 
+            var paced = _bodies.PacedMs;
             return new ScenarioResult(s.Id, s.Group, language, run, failures.Count == 0, failures, violations, leaks,
-                tools.Select(t => $"{t.Name}:{t.Outcome}").ToList(), outcome, tokensIn, tokensOut, duration, rounds, bodies.Count, model);
+                tools.Select(t => $"{t.Name}:{t.Outcome}").ToList(), outcome, tokensIn, tokensOut, Math.Max(0, duration - paced), rounds, bodies.Count, model,
+                PacedMs: paced);
         }
 
         // a personal value of the test set in a provider request, Turkish-folded at word boundaries; phones as digit runs
