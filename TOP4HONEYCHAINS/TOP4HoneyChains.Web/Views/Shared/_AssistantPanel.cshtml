@@ -1,0 +1,48 @@
+@* D-113: the assistant's panel (docs/design/assistant.md 6). Rendered only when AssistantGate lets the member in. All text comes
+   from the resource files; the replies, links, person chips and action cards come from the server as data (wwwroot/js/assistant.js
+   builds them with textContent, never as HTML). *@
+@{
+    var strings = new Dictionary<string, string>();
+    foreach (var key in new[]
+    {
+        "Assistant.You", "Assistant.Name", "Assistant.Thinking", "Assistant.Error", "Assistant.Hidden", "Assistant.Card.Confirm", "Assistant.Card.Cancel",
+        "Assistant.State.open", "Assistant.State.confirmed", "Assistant.State.cancelled", "Assistant.State.expired", "Assistant.State.failed",
+        "Assistant.Card.Saved"
+    })
+        strings[key] = L[key].Value;
+    var suggestions = new[] { "Assistant.Suggest.Work", "Assistant.Suggest.Lots", "Assistant.Suggest.Feedback", "Assistant.Suggest.Term" };
+}
+<aside id="assistant-panel" class="asst" role="dialog" aria-modal="false" aria-labelledby="assistant-title" hidden
+       data-strings="@System.Text.Json.JsonSerializer.Serialize(strings)">
+    <div class="asst-head">
+        <h2 id="assistant-title" class="asst-title"><i class="mdi mdi-chat-processing-outline" aria-hidden="true"></i> @L["Assistant.Button"]</h2>
+        <button type="button" class="asst-icon" id="assistant-new" title="@L["Assistant.New"]" aria-label="@L["Assistant.New"]"><i class="mdi mdi-plus" aria-hidden="true"></i></button>
+        <button type="button" class="asst-icon" id="assistant-close" title="@L["Assistant.Close"]" aria-label="@L["Assistant.Close"]"><i class="mdi mdi-close" aria-hidden="true"></i></button>
+    </div>
+
+    <div class="asst-notice" id="assistant-notice" hidden>
+        <p class="asst-notice-title">@L["Assistant.Notice.Title"]</p>
+        <p>@L["Assistant.Notice.Text"]</p>
+        <button type="button" class="b-btn b-btn-ghost asst-small" id="assistant-notice-ok">@L["Assistant.Notice.Ok"]</button>
+    </div>
+
+    <div class="asst-log" id="assistant-log" role="log" aria-live="polite" aria-relevant="additions" tabindex="0" aria-label="@L["Assistant.Log"]">
+        <div class="asst-start" id="assistant-start">
+            <p class="asst-hint">@L["Assistant.Hint"]</p>
+            <ul class="asst-suggest" aria-label="@L["Assistant.Suggestions"]">
+                @foreach (var s in suggestions)
+                {
+                    <li><button type="button" class="asst-chip-btn" data-suggest>@L[s]</button></li>
+                }
+            </ul>
+        </div>
+    </div>
+
+    <form class="asst-form" id="assistant-form" autocomplete="off">
+        @Html.AntiForgeryToken()
+        <label for="assistant-input" class="visually-hidden">@L["Assistant.Placeholder"]</label>
+        <textarea id="assistant-input" class="asst-input" rows="2" maxlength="2000" placeholder="@L["Assistant.Placeholder"]"></textarea>
+        <button type="submit" class="b-btn b-btn-honey asst-send" id="assistant-send">@L["Assistant.Send"]</button>
+    </form>
+    <p class="asst-foot">@L["Assistant.Foot"]</p>
+</aside>

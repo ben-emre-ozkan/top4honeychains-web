@@ -1,5 +1,6 @@
 ﻿<!doctype html>
 @inject TOP4HoneyChains.Web.Services.UiPreferences Ui
+@inject TOP4HoneyChains.Web.Services.Assistant.AssistantGate AssistantGate
 <html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName" data-user="@Ui.UserKey" data-scenes="@(await Ui.ShowAnimationsAsync() ? "on" : "off")">
 
 <head>
@@ -12,6 +13,10 @@
     }
 
     @Html.Partial("~/Views/Shared/_HeadCSS.cshtml")
+    @if (await AssistantGate.ForCurrentAsync() != null)
+    {
+        <link rel="stylesheet" href="~/css/assistant.css" asp-append-version="true">
+    }
     <link rel="preload" href="~/fonts/bricolage-grotesque/bricolage-grotesque-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="~/fonts/instrument-sans/instrument-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 
@@ -50,6 +55,11 @@
     </div>
     <!-- END layout-wrapper -->
 
+    @if (await AssistantGate.ForCurrentAsync() != null)
+    {
+        <partial name="~/Views/Shared/_AssistantPanel.cshtml" />
+    }
+
 
     <!-- Right bar overlay-->
     <div class="rightbar-overlay"></div>
@@ -71,6 +81,10 @@
     <script src="~/js/honey-scene.js" asp-append-version="true"></script>
     <partial name="_Tour" model="false" />
     <script src="~/js/honey-tour.js" asp-append-version="true"></script>
+    @if (await AssistantGate.ForCurrentAsync() != null)
+    {
+        <script src="~/js/assistant.js" asp-append-version="true"></script>
+    }
     @RenderSection("scripts", required: false)
     <partial name="~/Views/Shared/_I18nScripts.cshtml" />
 </body>

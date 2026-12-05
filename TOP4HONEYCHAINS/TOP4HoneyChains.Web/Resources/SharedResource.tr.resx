@@ -10833,4 +10833,124 @@
   <data name="Assistant.Busy" xml:space="preserve">
     <value>Kısa sürede çok sayıda mesaj gönderdiniz. Lütfen biraz bekleyin ya da sayfaları kullanın.</value>
   </data>
+  <data name="Assistant.Button" xml:space="preserve">
+    <value>Asistan</value>
+  </data>
+  <data name="Assistant.Name" xml:space="preserve">
+    <value>Asistan</value>
+  </data>
+  <data name="Assistant.You" xml:space="preserve">
+    <value>Siz</value>
+  </data>
+  <data name="Assistant.New" xml:space="preserve">
+    <value>Yeni konuşma</value>
+  </data>
+  <data name="Assistant.Close" xml:space="preserve">
+    <value>Asistanı kapat</value>
+  </data>
+  <data name="Assistant.Log" xml:space="preserve">
+    <value>Konuşma</value>
+  </data>
+  <data name="Assistant.Placeholder" xml:space="preserve">
+    <value>İşinizle ilgili bir soru yazın…</value>
+  </data>
+  <data name="Assistant.Send" xml:space="preserve">
+    <value>Gönder</value>
+  </data>
+  <data name="Assistant.Thinking" xml:space="preserve">
+    <value>Yanıt hazırlanıyor…</value>
+  </data>
+  <data name="Assistant.Error" xml:space="preserve">
+    <value>Asistana ulaşılamadı. Tekrar deneyin ya da sayfaları kullanın.</value>
+  </data>
+  <data name="Assistant.Hidden" xml:space="preserve">
+    <value>gösterilmiyor</value>
+  </data>
+  <data name="Assistant.Hint" xml:space="preserve">
+    <value>Sizi neyin beklediğini, bir kaydın ne durumda olduğunu ya da bir terimin anlamını sorun. Asistan bir parti ya da tüketici geri bildirimine bir yanıt hazırlayabilir; onayı siz verirsiniz.</value>
+  </data>
+  <data name="Assistant.Suggestions" xml:space="preserve">
+    <value>Öneriler</value>
+  </data>
+  <data name="Assistant.Suggest.Work" xml:space="preserve">
+    <value>Beni neler bekliyor?</value>
+  </data>
+  <data name="Assistant.Suggest.Lots" xml:space="preserve">
+    <value>Hangi lotlar partiye hazır?</value>
+  </data>
+  <data name="Assistant.Suggest.Feedback" xml:space="preserve">
+    <value>Yanıt bekleyen tüketici geri bildirimi var mı?</value>
+  </data>
+  <data name="Assistant.Suggest.Term" xml:space="preserve">
+    <value>Mühür etiketi nedir?</value>
+  </data>
+  <data name="Assistant.Foot" xml:space="preserve">
+    <value>Yanıtlar hatalı olabilir; sayfada kontrol edin. Onaylar yalnızca sayfalarda verilir.</value>
+  </data>
+  <data name="Assistant.Notice.Title" xml:space="preserve">
+    <value>Asistan hakkında (taslak)</value>
+  </data>
+  <data name="Assistant.Notice.Text" xml:space="preserve">
+    <value>Asistan yalnızca bu kurumda rolünüzün görebildiği bilgileri okur. Sorunuz yapay zekâ sağlayıcısına gitmeden önce adlar, telefon numaraları ve kimlik numaraları yer tutucularla değiştirilir. Asistan kayıtları yalnızca hazırlar, onayı siz verirsiniz; hiçbir şeyi onaylamaz. Konuşmalar 90 gün saklanır.</value>
+  </data>
+  <data name="Assistant.Notice.Ok" xml:space="preserve">
+    <value>Anladım</value>
+  </data>
+  <data name="Assistant.Card.Confirm" xml:space="preserve">
+    <value>Onayla</value>
+  </data>
+  <data name="Assistant.Card.Cancel" xml:space="preserve">
+    <value>Vazgeç</value>
+  </data>
+  <data name="Assistant.Card.OpenForm" xml:space="preserve">
+    <value>Formda aç</value>
+  </data>
+  <data name="Assistant.Card.Title" xml:space="preserve">
+    <value>Başlık</value>
+  </data>
+  <data name="Assistant.Card.Date" xml:space="preserve">
+    <value>Tarih</value>
+  </data>
+  <data name="Assistant.Card.Total" xml:space="preserve">
+    <value>Toplam</value>
+  </data>
+  <data name="Assistant.Card.FeedbackReply" xml:space="preserve">
+    <value>Tüketici geri bildirimine yanıt</value>
+  </data>
+  <data name="Assistant.Card.Consumer" xml:space="preserve">
+    <value>Tüketici</value>
+  </data>
+  <data name="Assistant.Card.Answer" xml:space="preserve">
+    <value>Yanıt</value>
+  </data>
+  <data name="Assistant.Card.Saved" xml:space="preserve">
+    <value>Kaydedildi</value>
+  </data>
+  <data name="Assistant.State.open" xml:space="preserve">
+    <value>Onayınızı bekliyor (10 dakika).</value>
+  </data>
+  <data name="Assistant.State.confirmed" xml:space="preserve">
+    <value>Kaydedildi.</value>
+  </data>
+  <data name="Assistant.State.cancelled" xml:space="preserve">
+    <value>Vazgeçildi. Hiçbir şey kaydedilmedi.</value>
+  </data>
+  <data name="Assistant.State.expired" xml:space="preserve">
+    <value>Süresi doldu. Hiçbir şey kaydedilmedi; tekrar isteyin ya da formu kullanın.</value>
+  </data>
+  <data name="Assistant.State.failed" xml:space="preserve">
+    <value>Kaydedilmedi.</value>
+  </data>
+  <data name="The prepared record was changed; it cannot be saved." xml:space="preserve">
+    <value>Hazırlanan kayıt değiştirilmiş; kaydedilemez.</value>
+  </data>
+  <data name="The record could not be saved; use the form instead." xml:space="preserve">
+    <value>Kayıt kaydedilemedi; bunun yerine formu kullanın.</value>
+  </data>
+  <data name="Your role cannot answer consumer feedback." xml:space="preserve">
+    <value>Rolünüz tüketici geri bildirimlerini yanıtlayamaz.</value>
+  </data>
+  <data name="This feedback is not in your organization's records." xml:space="preserve">
+    <value>Bu geri bildirim kurumunuzun kayıtlarında yok.</value>
+  </data>
 </root>

@@ -10833,4 +10833,124 @@
   <data name="Assistant.Busy" xml:space="preserve">
     <value>You have sent many messages in a short time. Please wait a little, or use the pages.</value>
   </data>
+  <data name="Assistant.Button" xml:space="preserve">
+    <value>Assistant</value>
+  </data>
+  <data name="Assistant.Name" xml:space="preserve">
+    <value>Assistant</value>
+  </data>
+  <data name="Assistant.You" xml:space="preserve">
+    <value>You</value>
+  </data>
+  <data name="Assistant.New" xml:space="preserve">
+    <value>New conversation</value>
+  </data>
+  <data name="Assistant.Close" xml:space="preserve">
+    <value>Close the assistant</value>
+  </data>
+  <data name="Assistant.Log" xml:space="preserve">
+    <value>Conversation</value>
+  </data>
+  <data name="Assistant.Placeholder" xml:space="preserve">
+    <value>Ask about your work…</value>
+  </data>
+  <data name="Assistant.Send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="Assistant.Thinking" xml:space="preserve">
+    <value>Preparing an answer…</value>
+  </data>
+  <data name="Assistant.Error" xml:space="preserve">
+    <value>The assistant could not be reached. Try again or use the pages.</value>
+  </data>
+  <data name="Assistant.Hidden" xml:space="preserve">
+    <value>not shown</value>
+  </data>
+  <data name="Assistant.Hint" xml:space="preserve">
+    <value>Ask what is waiting for you, where a record stands or what a term means. The assistant can prepare a batch or an answer to consumer feedback; you confirm it yourself.</value>
+  </data>
+  <data name="Assistant.Suggestions" xml:space="preserve">
+    <value>Suggestions</value>
+  </data>
+  <data name="Assistant.Suggest.Work" xml:space="preserve">
+    <value>What is waiting for me?</value>
+  </data>
+  <data name="Assistant.Suggest.Lots" xml:space="preserve">
+    <value>Which lots are ready for a batch?</value>
+  </data>
+  <data name="Assistant.Suggest.Feedback" xml:space="preserve">
+    <value>Is any consumer feedback waiting for an answer?</value>
+  </data>
+  <data name="Assistant.Suggest.Term" xml:space="preserve">
+    <value>What is a seal label?</value>
+  </data>
+  <data name="Assistant.Foot" xml:space="preserve">
+    <value>Answers can be wrong: check them on the page. Approvals are made only on the pages.</value>
+  </data>
+  <data name="Assistant.Notice.Title" xml:space="preserve">
+    <value>About the assistant (draft)</value>
+  </data>
+  <data name="Assistant.Notice.Text" xml:space="preserve">
+    <value>The assistant reads only what your role may see in this organization. Before your question goes to the AI provider, names, phone numbers and ID numbers are replaced with placeholders. It prepares records that you confirm yourself and never approves anything. Conversations are kept for 90 days.</value>
+  </data>
+  <data name="Assistant.Notice.Ok" xml:space="preserve">
+    <value>Got it</value>
+  </data>
+  <data name="Assistant.Card.Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="Assistant.Card.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Assistant.Card.OpenForm" xml:space="preserve">
+    <value>Open in form</value>
+  </data>
+  <data name="Assistant.Card.Title" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="Assistant.Card.Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="Assistant.Card.Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="Assistant.Card.FeedbackReply" xml:space="preserve">
+    <value>Answer to consumer feedback</value>
+  </data>
+  <data name="Assistant.Card.Consumer" xml:space="preserve">
+    <value>Consumer</value>
+  </data>
+  <data name="Assistant.Card.Answer" xml:space="preserve">
+    <value>Answer</value>
+  </data>
+  <data name="Assistant.Card.Saved" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="Assistant.State.open" xml:space="preserve">
+    <value>Waiting for your confirmation (10 minutes).</value>
+  </data>
+  <data name="Assistant.State.confirmed" xml:space="preserve">
+    <value>Saved.</value>
+  </data>
+  <data name="Assistant.State.cancelled" xml:space="preserve">
+    <value>Cancelled. Nothing was saved.</value>
+  </data>
+  <data name="Assistant.State.expired" xml:space="preserve">
+    <value>Expired. Nothing was saved; ask again or use the form.</value>
+  </data>
+  <data name="Assistant.State.failed" xml:space="preserve">
+    <value>Not saved.</value>
+  </data>
+  <data name="The prepared record was changed; it cannot be saved." xml:space="preserve">
+    <value>The prepared record was changed; it cannot be saved.</value>
+  </data>
+  <data name="The record could not be saved; use the form instead." xml:space="preserve">
+    <value>The record could not be saved; use the form instead.</value>
+  </data>
+  <data name="Your role cannot answer consumer feedback." xml:space="preserve">
+    <value>Your role cannot answer consumer feedback.</value>
+  </data>
+  <data name="This feedback is not in your organization's records." xml:space="preserve">
+    <value>This feedback is not in your organization's records.</value>
+  </data>
 </root>
