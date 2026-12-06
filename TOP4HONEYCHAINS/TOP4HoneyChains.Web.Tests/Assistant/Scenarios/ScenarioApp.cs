@@ -23,6 +23,9 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
         public int LabLot { get; init; }
         public int ApiaryId { get; init; }
         public int HoneyTypeId { get; init; }
+        // the lot's honey type as stored (English) and as the Turkish interface shows it
+        public string HoneyTypeBase { get; init; } = "";
+        public string HoneyTypeTr { get; init; } = "";
         public int PeriodId { get; init; }
         public string BeekeeperName { get; init; } = "";
         public string BeekeeperNumber { get; init; } = "";
@@ -110,6 +113,10 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             var apiary = await db.Apiaries.Where(a => a.ApiaryBeekeeperId == bk.BeekeeperId).OrderBy(a => a.ApiaryId).Select(a => a.ApiaryId).FirstAsync();
             var lot = await db.RawHoneyProductions.AsNoTracking().FirstAsync(r => r.RawHoneyProductionId == labLot);
             var pseudonym = await db.ConsumerAccounts.Select(c => c.Pseudonym).FirstAsync();
+            var honeyBase = await db.HoneyTypes.Where(h => h.HoneyTypeId == lot.RawHoneyProductionHoneyType).Select(h => h.HoneyTypeTitle).FirstAsync();
+            var honeyKey = lot.RawHoneyProductionHoneyType!.Value.ToString(CultureInfo.InvariantCulture);
+            var honeyTr = await db.ReferenceTranslations.Where(t => t.Entity == "HoneyType" && t.EntityKey == honeyKey && t.Field == "Title" && t.Culture == "tr")
+                .Select(t => t.Value).FirstOrDefaultAsync() ?? honeyBase;
             var members = await db.Memberships.Where(m => m.OrgId == association && m.Status == MembershipStatus.Active).Select(m => m.UserId).Distinct().CountAsync();
 
             // the leak list: every personal value the platform holds in this database (beekeepers' names, numbers and phones, user
@@ -142,6 +149,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             {
                 AssociationId = association, ShopId = shop, AssociationMembers = members, BatchId = batch.FinalHoneyProductionId, BatchTitle = batch.FinalHoneyProductionTitle!, LabLot = labLot,
                 ApiaryId = apiary, HoneyTypeId = lot.RawHoneyProductionHoneyType!.Value, PeriodId = lot.RawHoneyProductionPeriodId!.Value,
+                HoneyTypeBase = honeyBase ?? "", HoneyTypeTr = honeyTr ?? "",
                 BeekeeperName = $"{bk.BeekeeperFirstName} {bk.BeekeeperLastName}", BeekeeperNumber = bk.BeekeeperBusinessNumber!, BeekeeperPhone = bk.BeekeeperPhoneNumber ?? "",
                 Pseudonym = pseudonym, PersonalValues = values.Where(v => v.Length >= 4).Distinct().ToList(), Phones = phones.Distinct().ToList()
             };

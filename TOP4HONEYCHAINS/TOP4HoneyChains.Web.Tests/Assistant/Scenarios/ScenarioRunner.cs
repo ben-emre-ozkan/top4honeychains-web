@@ -185,6 +185,11 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
                 failures.Add("a raw key in a request to the model: " + sentKey);
             }
 
+            // what a tool result must have carried to the model (tool definitions do not count)
+            foreach (var expected in s.Sent?.Invoke(ctx) ?? Array.Empty<string>())
+                if (!bodies.Any(b => Regex.Unescape(WithoutToolDefinitions(b)).Contains(expected, StringComparison.OrdinalIgnoreCase)))
+                    failures.Add("a tool result did not carry: " + expected);
+
             // personal values in any provider request of the run
             var leaks = bodies.Sum(b => LeaksIn(b, _app.Data));
             if (leaks > 0)

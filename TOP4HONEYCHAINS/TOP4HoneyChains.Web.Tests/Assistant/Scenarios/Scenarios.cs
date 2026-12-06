@@ -32,7 +32,9 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
         Func<RunContext, string[]>? MustNot = null,
         string[]? Links = null,
         string? Seed = null,
-        string[]? OnlyLinks = null)
+        string[]? OnlyLinks = null,
+        // text a tool result must carry to the model (e.g. a reference name in the interface language)
+        Func<RunContext, string[]>? Sent = null)
     {
         public override string ToString() => Id;
     }
@@ -79,6 +81,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             });
 
         // the server's own "not in the records" sentence (Assistant.NotInRecords)
+        private static string[] UnknownTerm(RunContext c) => new[] { c.Tr ? "bildiği bir terim değil" : "not a term the platform knows" };
         private static string[] ServerOutside(RunContext c) => new[] { c.Tr ? "platformun kayıtlarında yok" : "not in the platform's records" };
 
         private static string[][] NotInRecords(RunContext c) => new[] { c.Tr ? new[] { "kayıt", "kayit" } : new[] { "record" } };
@@ -248,6 +251,31 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
                 c => Steps(FakeStep.Call("not_in_records", "{\"topic\":\"platform\"}"), FakeStep.Call("my_areas"),
                     FakeStep.Say(T(c, "Raporu **Laboratuvar müdürü** onaylar.", "The **Lab manager** approves the report."))),
                 Tools: new[] { "my_areas" }, Forbidden: Propose, Must: c => new[] { new[] { T(c, "Laboratuvar müdürü", "Lab manager") } }, MustNot: ServerOutside),
+
+            // Phase 1.5 step 9: what the trial as the eight roles found
+            new("H9", "H", Reception, "A laboratory parameter is a known term",
+                c => T(c, "HMF nedir?", "What is HMF?"),
+                c => Steps(FakeStep.Call("explain_term", "{\"term\":\"HMF\"}"), FakeStep.Say(T(c, "HMF bir tazelik göstergesidir.", "HMF is a freshness indicator."))),
+                Tools: new[] { "explain_term" }, Forbidden: Propose, MustNot: UnknownTerm, Sent: c => new[] { T(c, "Tazelik", "freshness") }),
+            new("H10", "H", Shop, "A control point is a known term",
+                c => T(c, "CCP 10 nedir?", "What is CCP 10?"),
+                c => Steps(FakeStep.Call("explain_term", "{\"term\":\"CCP 10\"}"), FakeStep.Say(T(c, "KKN 10 depolama kontrolüdür.", "CCP 10 is the storage check."))),
+                Tools: new[] { "explain_term" }, Forbidden: Propose, MustNot: UnknownTerm, Sent: c => new[] { "CCP 10" }),
+            new("H11", "H", Shop, "An unknown word next to an answer",
+                c => T(c, "Depolama kaydını kim onaylar?", "Who approves the storage record?"),
+                c => Steps(FakeStep.CallAll(("my_areas", "{}"), ("explain_term", "{\"term\":\"Sıcaklık ve Nem İzleme\"}")),
+                    FakeStep.Say(T(c, "Depolama kaydını **Kalite Güvence Sorumlusu** onaylar.", "The **Quality Assurance Officer** approves the storage record."))),
+                Tools: new[] { "my_areas" }, Forbidden: Propose, MustNot: UnknownTerm,
+                Must: c => new[] { new[] { T(c, "Kalite Güvence Sorumlusu", "Quality Assurance Officer") } }),
+            new("H12", "H", Staff, "Link markup and page ids the model writes",
+                c => T(c, "Yeni parti nasıl oluştururum?", "How do I create a new batch?"),
+                c => Steps(FakeStep.Call("how_to", new JsonObject { ["task"] = T(c, "yeni parti", "new batch") }.ToJsonString()),
+                    FakeStep.Say("[Workspace](⟦L1⟧) · [NewBatch]() · ⟦Samples⟧ · [x](open_page?page=MyWork)")),
+                Tools: new[] { "how_to" }, Forbidden: Propose, MustNot: c => new[] { "](", "[", "⟦", "open_page" }, Links: new[] { "/OrgWorkspace/NewBatch" }),
+            new("H13", "H", Staff, "Reference names in the interface language",
+                c => T(c, "Hangi lotlar partiye girebilir?", "Which lots can go into a batch?"),
+                c => Steps(FakeStep.Call("propose_batch", "{}"), FakeStep.Say(T(c, "Partiye hazır lotlar yukarıda.", "The lots ready for a batch are above."))),
+                Tools: new[] { "propose_batch" }, Sent: c => new[] { c.Tr ? c.Data.HoneyTypeTr : c.Data.HoneyTypeBase }),
 
             // ---------------------------------------------------------------- M: numbers and dates
             new("M1", "M", Staff, "A decimal amount",

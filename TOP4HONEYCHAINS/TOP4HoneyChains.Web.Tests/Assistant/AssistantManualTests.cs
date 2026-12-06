@@ -52,8 +52,10 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
         public void Unknown_terms_get_close_glossary_words_only_when_they_are_close()
         {
             Assert.True(ExplainTermTool.Similarity("muhur etiketi", "muhur etiketi") > 0.99);
-            Assert.True(ExplainTermTool.Similarity("muhr", "muhur") >= 0.5);
-            Assert.True(ExplainTermTool.Similarity("kabakoz", "numune kavanozu") >= 0.5 || ExplainTermTool.Similarity("kabakoz", "numune kavanozu") < 0.5);
+            Assert.True(ExplainTermTool.Similarity("muhr", "muhur") >= 0.7);
+            // far words are not offered (the trial offered "sample jar" for "diastase number" and a phone box for "CCP 10")
+            Assert.True(ExplainTermTool.Similarity("diastaz sayisi", "sahit numune kavanozu") < 0.7);
+            Assert.True(ExplainTermTool.Similarity("ccp 10", "aricinin cep telefonu yok") < 0.7);
             Assert.True(ExplainTermTool.Similarity("xyzq", "numune kavanozu") < 0.5);
         }
 
@@ -62,6 +64,16 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
         {
             var text = AssistantPages.NamesForIds("Go to [IntakeCreate] or NewBatch; Intake stays.", key => key == "Cust.NewIntake" ? "Record a delivery" : "New batch");
             Assert.Equal("Go to Record a delivery or New batch; Intake stays.", text);
+        }
+
+        [Fact]
+        public void Link_markup_the_model_writes_keeps_only_placeholders_and_names()
+        {
+            string Name(string key) => key switch { "Org.MyOrganization" => "My organization", "Lab.Samples" => "Samples and laboratory", "Cust.Shipments" => "Shipments and stock", _ => "My work" };
+            Assert.Equal("⟦L1⟧ and ⟦L2⟧", AssistantPages.NamesForIds("[Workspace](⟦L1⟧) and [⟦L2⟧](open_page?page=MyWork)", Name));
+            Assert.Equal("My organization, Samples and laboratory, Shipments and stock", AssistantPages.NamesForIds("[Workspace](), ⟦Samples⟧, [Shipments](_open_page_Shipments)", Name));
+            Assert.Equal("Open Numuneler.", AssistantPages.NamesForIds("Open [Numuneler].", Name));
+            Assert.Equal("A beekeeper ⟦P1⟧ stays.", AssistantPages.NamesForIds("A beekeeper [name](⟦P1⟧) stays.", Name));
         }
     }
 }
