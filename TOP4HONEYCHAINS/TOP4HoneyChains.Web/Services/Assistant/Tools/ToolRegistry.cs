@@ -41,8 +41,10 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
     // What a tool sees: the member, the vault of the conversation and the services of its own DI scope
     public sealed class ToolContext
     {
-        public ToolContext(AssistantUser user, AliasVault vault, IServiceProvider services, CultureInfo culture, DateOnly today)
+        public ToolContext(AssistantUser user, AliasVault vault, IServiceProvider services, CultureInfo culture, DateOnly today,
+            IReadOnlyList<ToolOutcome>? earlier = null)
         {
+            Earlier = earlier ?? Array.Empty<ToolOutcome>();
             User = user;
             Vault = vault;
             Services = services;
@@ -56,6 +58,8 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
         public IServiceProvider Services { get; }
         public CultureInfo Culture { get; }
         public DateOnly Today { get; }
+        // the tool calls of this turn that finished before this one started (calls of one round run in parallel)
+        public IReadOnlyList<ToolOutcome> Earlier { get; }
         public T Get<T>() where T : notnull => Services.GetRequiredService<T>();
     }
 
@@ -139,6 +143,30 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
     {
         // a stored action or a turn-ending signal ends the turn after this round: no further model call
         public bool EndsTurn => StoredAction || End != null;
+
+        // the tool found nothing: a refusal or error, "found": false, a count of 0, or only empty lists (not_in_records may follow)
+        public bool FoundNothing => IsError || NothingIn(Content);
+
+        private static bool NothingIn(string json)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object)
+                    return false;
+                if (root.TryGetProperty("found", out var f) && f.ValueKind == JsonValueKind.False)
+                    return true;
+                if (root.TryGetProperty("count", out var c) && c.ValueKind == JsonValueKind.Number && c.GetInt32() == 0)
+                    return true;
+                var lists = root.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Array).ToList();
+                return lists.Count > 0 && lists.All(p => p.Value.GetArrayLength() == 0);
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
     }
 
     // A deterministic signal from a tool that ends the turn and tells the server what to add to the reply itself (not parsed from the
@@ -148,6 +176,10 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
     {
         public const string Navigate = "navigate";
         public const string Outside = "outside";
+        // explain_term found no entry: the server says the term is not known and offers the closest glossary terms as a question
+        public const string UnknownTerm = "unknown_term";
+        public string? Term { get; init; }
+        public IReadOnlyList<string>? Closest { get; init; }
     }
 
     // What a propose tool returns: the action to store (after the turn, in its conversation; its card is rendered by the server from
@@ -179,6 +211,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
         private readonly CultureInfo _culture;
         private readonly DateOnly _today;
         private readonly ILogger _log;
+        private readonly List<ToolOutcome> _done = new();
 
         public AssistantToolRunner(IServiceScopeFactory scopes, AssistantToolRegistry registry, AliasVault vault, IReadOnlySet<string> offered,
             CultureInfo culture, DateOnly today, ILogger log)
@@ -204,7 +237,18 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
             var user = await gate.ForCurrentAsync();
             if (user == null)
                 return Error(call.Name, tool.Kind, "Your membership is no longer active.", ToolOutcomes.Refused, watch);
-            var ctx = new ToolContext(user, _vault, scope.ServiceProvider, _culture, _today);
+            ToolOutcome[] earlier;
+            lock (_done) earlier = _done.ToArray();
+            var ctx = new ToolContext(user, _vault, scope.ServiceProvider, _culture, _today, earlier);
+            var outcome = await RunToolAsync(tool, call, ctx, watch);
+            // raw keys never reach the model (docs/design/assistant.md 10)
+            outcome = outcome with { Content = AssistantNames.From(scope.ServiceProvider).Localize(outcome.Content) };
+            lock (_done) _done.Add(outcome);
+            return outcome;
+        }
+
+        private async Task<ToolOutcome> RunToolAsync(IAssistantTool tool, ToolUseBlock call, ToolContext ctx, Stopwatch watch)
+        {
             if (!await tool.IsOfferedAsync(ctx))
                 return Error(call.Name, tool.Kind, "This tool is not available to you.", ToolOutcomes.NotOffered, watch);
             try
