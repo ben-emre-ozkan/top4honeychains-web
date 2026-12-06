@@ -614,7 +614,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
     public class ExplainTermTool : ReadTool
     {
         public override string Name => "explain_term";
-        protected override string Description => "The platform's own explanation of a word or field (the glossary of the delivery step and the (i) texts), in the interface language. Use it for any word the member asks about that you do not find in a tool result, even if it looks unfamiliar; when the platform does not know the word it says so itself.";
+        protected override string Description => "The platform's own explanation of a word or field (the glossary of the delivery step and the (i) texts), in the interface language. Use it for any word the member asks about that you do not find in a tool result or in the page list, even if it looks unfamiliar or the member asks where it is (\"where is the X?\"); when the platform does not know the word it says so itself.";
 
         protected override System.Text.Json.Nodes.JsonObject Schema() => Args.Schema(("term", Args.Str("The word or field to explain."), true));
 

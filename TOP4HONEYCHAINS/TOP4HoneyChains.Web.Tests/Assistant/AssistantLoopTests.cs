@@ -159,6 +159,20 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
         }
 
         [Fact]
+        public async Task A_signal_next_to_another_tool_lets_the_model_word_that_tools_result()
+        {
+            var (loop, script, runner) = Make();
+            runner.Answer = c => c.Name == "open_page"
+                ? new ToolOutcome(c.Name, ToolKind.Read, "{}", false, ToolOutcomes.Ok, 1, End: new TurnEnd(TurnEnd.Navigate, new RouteRef("page", "MyWork"), new { }))
+                : new ToolOutcome(c.Name, ToolKind.Read, "{}", false, ToolOutcomes.Ok, 1);
+            script.Enqueue(FakeStep.CallAll(("my_work", "{}"), ("open_page", "{}")), FakeStep.Say("Here are the steps."));
+            var r = await loop.RunAsync("system", History(), Tools, Kinds, CancellationToken.None);
+            Assert.Equal(2, script.Bodies.Count);
+            Assert.Equal("Here are the steps.", r.Text);
+            Assert.Contains(r.Tools, t => t.Outcome.End?.Kind == TurnEnd.Navigate);
+        }
+
+        [Fact]
         public async Task The_gate_blocks_before_anything_is_sent()
         {
             var scope = new ScopeDirectory(ScopeDirectoryBuilder.BeekeeperEntries("bk-1", "İsmail", "Yazıcı", null, null, Array.Empty<string>()), new[] { EntityTypes.Beekeeper });

@@ -48,8 +48,9 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
             "Send the member to the page where a step is done: steps that are done only on a page (approve, review, accept, reject, finalize, " +
             "recall, correct, delete, an SMS code, an account, a role) and pages the member asks for (\"start a delivery\", \"where do I register a " +
             "beekeeper\"). Give the page from the list below that matches the request, or the record (a link placeholder from a tool result, a lot " +
-            "or a batch number). The platform adds the link to your reply. Write one short sentence; do not write the link. If no page matches, do " +
-            "not call this; say so or ask which page is meant. Pages: ";
+            "or a batch number). The platform adds the link to your reply; do not write the link. Only for a page, a button or a step of the " +
+            "list below, never for a word you do not know (that is explain_term). If no page matches, do not call this; say so or ask which " +
+            "page is meant. Pages: ";
 
         public override Task<ToolDefinition> DefinitionAsync(ToolContext ctx)
         {

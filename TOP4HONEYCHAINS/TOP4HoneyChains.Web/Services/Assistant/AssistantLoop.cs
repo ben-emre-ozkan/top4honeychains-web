@@ -26,7 +26,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant
     }
 
     // The loop (brief section 3): at most MaxRounds model calls; the last allowed call goes without tools; a stored action or a
-    // turn-ending tool signal ends the turn after its round (no extra model call); read tools of one round run in parallel, propose tools one after the other; the whole turn has TurnSeconds.
+    // round of turn-ending tool signals only ends the turn after that round (no extra model call); read tools of one round run in parallel, propose tools one after the other; the whole turn has TurnSeconds.
     // Every request passes the gate (the alias vault's last gate) inside the model layer before it is sent.
     public class AssistantLoop
     {
@@ -110,7 +110,9 @@ namespace TOP4HoneyChains.Web.Services.Assistant
 
                     // a stored action (its card speaks for itself) or a turn-ending signal (the server adds the page link or the
                     // "not in the records" sentence): no further model call; the reply is the text of this response plus the server's part
-                    if (outcomes.Any(o => o.EndsTurn))
+                    // (a signal next to other tools of the same round does not end it: the model still words what those returned,
+                    // and the server adds its part at the end of the turn)
+                    if (outcomes.Any(o => o.StoredAction) || outcomes.All(o => o.EndsTurn))
                     {
                         if (!string.IsNullOrWhiteSpace(response.Text))
                             added.Add(new ModelMessage(Roles.Assistant, new ContentBlock[] { new TextBlock(response.Text) }));
