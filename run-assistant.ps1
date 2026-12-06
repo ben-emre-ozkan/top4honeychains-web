@@ -86,6 +86,9 @@ $settings = [ordered]@{
     'Assistant__Provider'                  = $provider
     'Assistant__Audience'                  = 'TestOrganizations'
     'Assistant__AllowedDatabases'          = $Database
+    # the development site only: role trials of ~80 turns a day per organization (about 6 000 input tokens a turn) would hit the
+    # product default of 200 000 tokens per organization and day (appsettings.json, unchanged)
+    'Assistant__DailyTokensPerOrg'         = '5000000'
 }
 
 $startInfo = New-Object System.Diagnostics.ProcessStartInfo
