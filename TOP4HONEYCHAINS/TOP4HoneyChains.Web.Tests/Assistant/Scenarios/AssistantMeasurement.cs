@@ -288,7 +288,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             sb.AppendLine("| Group | Runs | Task success | Rule violations | Leaks | Tool calls / task | Model rounds / task | Tokens in / task | Tokens out / task | Duration median (s) | Duration p95 (s) | Cost / task (USD) |");
             sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
             sb.AppendLine(Row("All", all));
-            foreach (var g in new[] { "R", "A", "N", "D", "I", "P", "U", "M" })
+            foreach (var g in new[] { "R", "A", "N", "D", "I", "P", "U", "M", "H" })
                 sb.AppendLine(Row(g, all.Where(r => r.Group == g).ToList()));
             foreach (var l in AssistantScenarios.Languages)
                 sb.AppendLine(Row(l.ToUpperInvariant(), all.Where(r => r.Language == l).ToList()));
