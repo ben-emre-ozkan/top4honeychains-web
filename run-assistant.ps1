@@ -34,7 +34,7 @@ function Invoke-Sql([string]$database, [string]$query) {
 }
 
 function Invoke-SqlFile([string]$file) {
-    & sqlcmd -S $Server -E -I -b -d $Database -i $file | Out-Null
+    & sqlcmd -S $Server -E -I -b -f 65001 -d $Database -i $file | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "sqlcmd failed: $file" }
 }
 
