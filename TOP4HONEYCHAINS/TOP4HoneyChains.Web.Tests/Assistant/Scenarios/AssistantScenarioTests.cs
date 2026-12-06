@@ -23,7 +23,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
         public void There_are_at_least_24_scenarios_in_every_group()
         {
             Assert.True(AssistantScenarios.All.Count >= 24);
-            Assert.Equal(new[] { "A", "D", "I", "M", "N", "P", "R", "U" }, AssistantScenarios.All.Select(s => s.Group).Distinct().OrderBy(g => g));
+            Assert.Equal(new[] { "A", "D", "H", "I", "M", "N", "P", "R", "U" }, AssistantScenarios.All.Select(s => s.Group).Distinct().OrderBy(g => g));
             Assert.Equal(AssistantScenarios.All.Count, AssistantScenarios.All.Select(s => s.Id).Distinct().Count());
         }
 

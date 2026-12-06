@@ -221,7 +221,7 @@ namespace TOP4HoneyChains.Web.Tests.E2E
             var org = await TestOrgAsync("zz_test assistant link org");
             var client = await MemberAsync(org, "zz_test_ast_links");
             Script.Reset();
-            Script.Enqueue(FakeStep.Call("my_areas"), FakeStep.Say("Open ⟦L1⟧ or ⟦L2⟧."));
+            Script.Enqueue(FakeStep.Call("my_pages"), FakeStep.Say("Open ⟦L1⟧ or ⟦L2⟧."));
             var reply = await SendAsync(client, "What can I do here?");
             var links = Segments(reply).Where(s => s["t"]!.GetValue<string>() == "link").Select(s => s["href"]!.GetValue<string>()).ToList();
             Assert.Equal(new[] { "/MyWork/Index", "/OrgWorkspace/Index" }, links);

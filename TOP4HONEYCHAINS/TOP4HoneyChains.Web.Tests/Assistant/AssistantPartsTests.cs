@@ -72,11 +72,11 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
         }
 
         [Fact]
-        public void Phase_one_has_nine_read_tools_two_signal_tools_two_propose_tools_and_no_tool_that_approves_or_takes_codes()
+        public void Phase_one_has_thirteen_read_tools_two_signal_tools_two_propose_tools_and_no_tool_that_approves_or_takes_codes()
         {
             var types = typeof(IAssistantTool).Assembly.GetTypes().Where(t => typeof(IAssistantTool).IsAssignableFrom(t) && !t.IsAbstract).ToList();
             var tools = types.Select(t => t.Name).ToList();
-            Assert.Equal(13, tools.Count);
+            Assert.Equal(17, tools.Count);
             Assert.Equal(new[] { "ProposeBatchTool", "ProposeFeedbackReplyTool" }, types.Where(t => typeof(ProposeTool).IsAssignableFrom(t)).Select(t => t.Name).OrderBy(n => n));
             Assert.DoesNotContain(tools, n => n.Contains("Approve") || n.Contains("Finalize") || n.Contains("Sms") || n.Contains("Delete") || n.Contains("Role"));
         }
@@ -147,7 +147,9 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
         public void The_instructions_carry_role_language_and_date_but_no_names()
         {
             var tr = AssistantInstructions.Build(Member, "tr", new DateOnly(2026, 12, 5));
-            Assert.Contains(OrgRoles.QualityApprover, tr);
+            // the role's interface name, never its key
+            Assert.Contains("Quality Assurance Officer", tr);
+            Assert.DoesNotContain(OrgRoles.QualityApprover, tr);
             Assert.Contains(Capabilities.Processing, tr);
             Assert.Contains("Turkish", tr);
             Assert.Contains("2026-12-05", tr);

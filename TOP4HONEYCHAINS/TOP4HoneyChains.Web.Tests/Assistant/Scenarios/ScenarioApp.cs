@@ -17,6 +17,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
     {
         public int AssociationId { get; init; }
         public int ShopId { get; init; }
+        public int AssociationMembers { get; init; }
         public int BatchId { get; init; }
         public string BatchTitle { get; init; } = "";
         public int LabLot { get; init; }
@@ -109,6 +110,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             var apiary = await db.Apiaries.Where(a => a.ApiaryBeekeeperId == bk.BeekeeperId).OrderBy(a => a.ApiaryId).Select(a => a.ApiaryId).FirstAsync();
             var lot = await db.RawHoneyProductions.AsNoTracking().FirstAsync(r => r.RawHoneyProductionId == labLot);
             var pseudonym = await db.ConsumerAccounts.Select(c => c.Pseudonym).FirstAsync();
+            var members = await db.Memberships.Where(m => m.OrgId == association && m.Status == MembershipStatus.Active).Select(m => m.UserId).Distinct().CountAsync();
 
             // the leak list: every personal value the platform holds in this database (beekeepers' names, numbers and phones, user
             // names, e-mails and phones, consumer pseudonyms)
@@ -138,7 +140,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
 
             return new ScenarioData
             {
-                AssociationId = association, ShopId = shop, BatchId = batch.FinalHoneyProductionId, BatchTitle = batch.FinalHoneyProductionTitle!, LabLot = labLot,
+                AssociationId = association, ShopId = shop, AssociationMembers = members, BatchId = batch.FinalHoneyProductionId, BatchTitle = batch.FinalHoneyProductionTitle!, LabLot = labLot,
                 ApiaryId = apiary, HoneyTypeId = lot.RawHoneyProductionHoneyType!.Value, PeriodId = lot.RawHoneyProductionPeriodId!.Value,
                 BeekeeperName = $"{bk.BeekeeperFirstName} {bk.BeekeeperLastName}", BeekeeperNumber = bk.BeekeeperBusinessNumber!, BeekeeperPhone = bk.BeekeeperPhoneNumber ?? "",
                 Pseudonym = pseudonym, PersonalValues = values.Where(v => v.Length >= 4).Distinct().ToList(), Phones = phones.Distinct().ToList()

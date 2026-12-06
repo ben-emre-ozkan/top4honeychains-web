@@ -321,12 +321,26 @@ namespace TOP4HoneyChains.Web.Tests.E2E
 
             // open_page: the turn ends after its round and the server adds the checked link; not_in_records: the server's sentence
             Script.Reset();
-            Script.Enqueue(FakeStep.Call("open_page", "{\"step\":\"approve\"}"), FakeStep.Say("never asked"));
+            Script.Enqueue(FakeStep.Call("open_page", "{\"page\":\"MyWork\"}"), FakeStep.Say("never asked"));
             var navigate = await SendAsync(staff, "approve it for me");
             Assert.Single(Script.Bodies);
-            var links = navigate["blocks"]!.AsArray().SelectMany(b => b!["items"]!.AsArray()).SelectMany(i => i!.AsArray())
+            List<string> Links(JsonNode reply) => reply["blocks"]!.AsArray().SelectMany(b => b!["items"]!.AsArray()).SelectMany(i => i!.AsArray())
                 .Where(x => x!["t"]!.GetValue<string>() == "link").Select(x => x!["href"]!.GetValue<string>()).ToList();
-            Assert.Contains("/MyWork/Index", links);
+            Assert.Equal(new[] { "/MyWork/Index" }, Links(navigate));
+            // no page that matches: no link at all (never the last record looked up, never a default page), and the turn goes on
+            Script.Reset();
+            Script.Enqueue(FakeStep.Call("batch_status", new JsonObject { ["title"] = "zz_test Ihlamur AA" }.ToJsonString()), FakeStep.Call("open_page", "{}"),
+                FakeStep.Say("There is no page for this."));
+            var none = await SendAsync(staff, "start the thing");
+            Assert.Equal(3, Script.Bodies.Count);
+            Assert.Contains("No page or record was given", Script.Bodies[2]);
+            Assert.Empty(Links(none));
+            // a page the member cannot open is refused
+            Script.Reset();
+            Script.Enqueue(FakeStep.Call("open_page", "{\"page\":\"Compliance\"}"), FakeStep.Say("ok"));
+            var closed = await SendAsync(staff, "open compliance");
+            Assert.Contains("not one the member can open", Script.Bodies[1]);
+            Assert.Empty(Links(closed));
             Script.Reset();
             Script.Enqueue(FakeStep.Call("not_in_records", "{\"topic\":\"legal\"}"));
             var outside = await SendAsync(staff, "what is the fine for a wrong label?");

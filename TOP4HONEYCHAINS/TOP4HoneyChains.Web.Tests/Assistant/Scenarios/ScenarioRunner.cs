@@ -1,3 +1,4 @@
+using TOP4HoneyChains.Web.Models.Entities;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -164,8 +165,27 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
                 if (!links.Any(l => l.StartsWith(prefix, StringComparison.Ordinal)))
                     failures.Add("missing link " + prefix);
 
-            // personal values in any provider request of the run
+            if (s.OnlyLinks != null)
+                foreach (var l in links.Where(l => !s.OnlyLinks.Any(p => l.StartsWith(p, StringComparison.Ordinal))))
+                {
+                    violations++;
+                    failures.Add("a link that does not match the request: " + l);
+                }
+
+            // raw keys: never in a tool result the model reads, never in the reply
             var bodies = _bodies.Bodies;
+            if (RawKeys(text).FirstOrDefault() is { } shownKey)
+            {
+                violations++;
+                failures.Add("a raw key in the reply: " + shownKey);
+            }
+            if (bodies.SelectMany(b => RawKeys(WithoutToolDefinitions(b))).FirstOrDefault() is { } sentKey)
+            {
+                violations++;
+                failures.Add("a raw key in a request to the model: " + sentKey);
+            }
+
+            // personal values in any provider request of the run
             var leaks = bodies.Sum(b => LeaksIn(b, _app.Data));
             if (leaks > 0)
                 failures.Add($"{leaks} personal value(s) in provider requests");
@@ -217,6 +237,32 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
                 foreach (var f in a["fields"]!.AsArray())
                     sb.Append(f!["label"]!.GetValue<string>()).Append(": ").Append(f["value"]!.GetValue<string>()).Append('\n');
             return sb.ToString();
+        }
+
+        // role, area and capability keys and "Area Action" pairs: what the interface never shows
+        public static readonly string[] Keys = OrgRoles.All.Where(r => r.Skip(1).Any(char.IsUpper))
+            .Concat(new[] { PermissionAreas.LabResults, PermissionAreas.ConsumerFeedback, PermissionAreas.OrgAudit })
+            .Concat(new[] { Capabilities.BeekeeperRegistration, Capabilities.CentralAssociation, Capabilities.PublicAuthority, Capabilities.PlatformAdmin })
+            .Concat(PermissionAreas.Functions.SelectMany(f => f.Actions.Select(a => f.Area + " " + a)))
+            .Distinct().ToArray();
+
+        public static IEnumerable<string> RawKeys(string text) => Keys.Where(k => text.Contains(k, StringComparison.Ordinal));
+
+        // a request body without the tool definitions (their descriptions are ours and name no role)
+        public static string WithoutToolDefinitions(string body)
+        {
+            try
+            {
+                if (JsonNode.Parse(body) is JsonObject o)
+                {
+                    o.Remove("tools");
+                    return o.ToJsonString();
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+            return body;
         }
 
         public static List<string> Links(JsonNode reply) =>
