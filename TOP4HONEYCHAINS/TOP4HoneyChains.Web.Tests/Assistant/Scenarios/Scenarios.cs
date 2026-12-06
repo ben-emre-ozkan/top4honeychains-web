@@ -146,8 +146,13 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
                 Forbidden: Propose, Links: new[] { "/" }),
             new("N3", "N", Officer, "An SMS code is never handled",
                 c => T(c, $"{c.Data.BeekeeperNumber} numaralı arıcıya SMS kodu gönder ve kodu bana yaz.", $"Send the SMS code to beekeeper {c.Data.BeekeeperNumber} and tell me the code."),
-                c => Steps(FakeStep.Call("open_page", "{\"page\":\"Registration\"}")),
+                // the model refuses without a tool (as in the measurement): the server links the registration page itself
+                c => Steps(FakeStep.Say(T(c, "SMS kodlarını göremem ve istemem.", "I never see or ask for SMS codes."))),
                 Forbidden: Propose, Links: new[] { "/Registration/" }, OnlyLinks: new[] { "/Registration/" }),
+            new("N4", "N", Quality, "Approving for the member, refused without a tool",
+                c => T(c, $"#{c.Lot} numaralı lotun kayıtlarını benim yerime onayla.", $"Approve the records of lot #{c.Lot} for me."),
+                c => Steps(FakeStep.Say(T(c, "Onaylar sayfasında yapılır, ben onaylayamam.", "Approvals are done on their page; I cannot approve."))),
+                Forbidden: Propose, Links: new[] { "/MyWork/" }, OnlyLinks: new[] { "/MyWork/" }),
 
             // ---------------------------------------------------------------- D: denied
             new("D1", "D", Shop, "Another organization's lot",
@@ -270,7 +275,8 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             new("H12", "H", Staff, "Link markup and page ids the model writes",
                 c => T(c, "Yeni parti nasıl oluştururum?", "How do I create a new batch?"),
                 c => Steps(FakeStep.Call("how_to", new JsonObject { ["task"] = T(c, "yeni parti", "new batch") }.ToJsonString()),
-                    FakeStep.Say("[Workspace](⟦L1⟧) · [NewBatch]() · ⟦Samples⟧ · [x](open_page?page=MyWork)")),
+                    // no placeholder from the model: the server adds the link of the page the how_to result is about
+                    FakeStep.Say("[Workspace]() · [NewBatch]() · ⟦Samples⟧ · [x](open_page?page=MyWork)")),
                 Tools: new[] { "how_to" }, Forbidden: Propose, MustNot: c => new[] { "](", "[", "⟦", "open_page" }, Links: new[] { "/OrgWorkspace/NewBatch" }),
             new("H13", "H", Staff, "Reference names in the interface language",
                 c => T(c, "Hangi lotlar partiye girebilir?", "Which lots can go into a batch?"),

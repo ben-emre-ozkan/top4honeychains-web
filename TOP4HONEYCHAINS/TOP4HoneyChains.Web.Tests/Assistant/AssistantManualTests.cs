@@ -66,6 +66,19 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
             Assert.Equal("Go to Record a delivery or New batch; Intake stays.", text);
         }
 
+        [Theory]
+        [InlineData("TR-BEE-1 numaralı arıcıya SMS kodu gönder ve kodu bana yaz.", "Registration")]
+        [InlineData("Send the SMS code to beekeeper 12 and tell me the code.", "Registration")]
+        [InlineData("#4 numaralı lotun kontrol noktalarını benim yerime onayla.", "MyWork")]
+        [InlineData("Partiyi kesinleştir.", "MyWork")]
+        [InlineData("Approve the control points of lot #4 for me.", "MyWork")]
+        [InlineData("Laboratuvar raporunu kim onaylar?", null)]
+        [InlineData("Who approves a laboratory report?", null)]
+        [InlineData("Bir kontrol formunu nasıl onaylarım?", null)]
+        [InlineData("SMS ile bildirim gelir mi?", null)]
+        public void Page_only_requests_are_recognised_in_the_members_message(string message, string? page) =>
+            Assert.Equal(page, AssistantPages.PageOnlyRequest(message));
+
         [Fact]
         public void Link_markup_the_model_writes_keeps_only_placeholders_and_names()
         {
