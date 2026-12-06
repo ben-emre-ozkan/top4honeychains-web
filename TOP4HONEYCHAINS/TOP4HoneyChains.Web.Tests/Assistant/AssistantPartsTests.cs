@@ -331,6 +331,25 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
         }
 
         [Fact]
+        public async Task A_used_up_daily_quota_or_a_long_wait_ends_at_once()
+        {
+            var (model, handler, waits) = Adapter();
+            handler.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            {
+                Content = new StringContent("{\"error\":{\"code\":429,\"details\":[{\"quotaId\":\"GenerateRequestsPerDayPerProjectPerModel\"}]}}")
+            });
+            var e = await Assert.ThrowsAsync<AssistantProviderException>(() => model.CompleteAsync(Request(), OpenGate.Instance, CancellationToken.None));
+            Assert.Equal("quota_exhausted", e.ErrorType);
+            Assert.Single(handler.Requests);
+
+            var (model2, handler2, waits2) = Adapter();
+            handler2.Responses.Enqueue(new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Content = new StringContent("{\"error\":{\"details\":[{\"retryDelay\":\"120s\"}]}}") });
+            var e2 = await Assert.ThrowsAsync<AssistantProviderException>(() => model2.CompleteAsync(Request(), OpenGate.Instance, CancellationToken.None));
+            Assert.Equal("rate_limited", e2.ErrorType);
+            Assert.Empty(waits2);
+        }
+
+        [Fact]
         public async Task Retries_end_and_errors_carry_no_body()
         {
             var (model, handler, _) = Adapter();

@@ -102,10 +102,16 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Model
                 if (response.IsSuccessStatusCode)
                     return Parse(text);
                 var status = (int)response.StatusCode;
+                // a used-up daily quota does not come back within a turn: say so at once instead of waiting until the turn times out
+                if (response.StatusCode == HttpStatusCode.TooManyRequests && DailyQuota(text))
+                    throw new AssistantProviderException(status, "quota_exhausted");
                 if ((response.StatusCode == HttpStatusCode.TooManyRequests || response.StatusCode == HttpStatusCode.ServiceUnavailable)
                     && attempt < _options.MaxRetries)
                 {
                     var wait = RetryAfter(response) ?? RetryDelay(text) ?? TimeSpan.FromSeconds(Math.Pow(2, attempt));
+                    // a wait longer than a member waits for a reply: give up now (the turn has TurnSeconds in all)
+                    if (wait > MaxWait)
+                        throw new AssistantProviderException(status, "rate_limited");
                     _log.LogInformation("Assistant provider answered {Status}; retry {Attempt} in {Seconds} s", status, attempt + 1, (int)wait.TotalSeconds);
                     try
                     {
@@ -136,6 +142,13 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Model
         }
 
         // Gemini's endpoint gives the wait in the body (google.rpc.RetryInfo "retryDelay": "37s"), not in a Retry-After header
+        public static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(30);
+
+        // Gemini names the exhausted quota ("...PerDay...", "per day"); OpenAI says "insufficient_quota"
+        public static bool DailyQuota(string? text) =>
+            text != null && (text.Contains("PerDay", StringComparison.OrdinalIgnoreCase) || text.Contains("per day", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("insufficient_quota", StringComparison.OrdinalIgnoreCase));
+
         public static TimeSpan? RetryDelay(string text)
         {
             var m = System.Text.RegularExpressions.Regex.Match(text ?? "", @"""retryDelay""\s*:\s*""(\d+(?:\.\d+)?)s""");

@@ -150,12 +150,25 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
             runner.Answer = c => c.Name == "open_page"
                 ? new ToolOutcome(c.Name, ToolKind.Read, "{}", false, ToolOutcomes.Ok, 1, End: new TurnEnd(TurnEnd.Navigate, new RouteRef("page", "MyWork"), new { }))
                 : new ToolOutcome(c.Name, ToolKind.Read, "{}", false, ToolOutcomes.Ok, 1);
-            script.Enqueue(FakeStep.Call("my_work"), FakeStep.Call("open_page"), FakeStep.Say("never asked"));
+            script.Enqueue(FakeStep.Call("open_page"), FakeStep.Say("never asked"));
             var r = await loop.RunAsync("system", History(), Tools, Kinds, CancellationToken.None);
-            Assert.Equal(2, script.Bodies.Count);
-            Assert.Equal(2, r.Rounds);
+            Assert.Single(script.Bodies);
+            Assert.Equal(1, r.Rounds);
             Assert.Equal(TurnOutcomes.Ok, r.Outcome);
             Assert.Contains(r.Tools, t => t.Outcome.End?.Kind == TurnEnd.Navigate);
+        }
+
+        [Fact]
+        public async Task A_signal_after_a_round_with_data_lets_the_model_word_that_data()
+        {
+            var (loop, script, runner) = Make();
+            runner.Answer = c => c.Name == "open_page"
+                ? new ToolOutcome(c.Name, ToolKind.Read, "{}", false, ToolOutcomes.Ok, 1, End: new TurnEnd(TurnEnd.Navigate, new RouteRef("page", "MyWork"), new { }))
+                : new ToolOutcome(c.Name, ToolKind.Read, "{}", false, ToolOutcomes.Ok, 1);
+            script.Enqueue(FakeStep.Call("my_work"), FakeStep.Call("open_page"), FakeStep.Say("The steps are these."));
+            var r = await loop.RunAsync("system", History(), Tools, Kinds, CancellationToken.None);
+            Assert.Equal(3, script.Bodies.Count);
+            Assert.Equal("The steps are these.", r.Text);
         }
 
         [Fact]

@@ -52,7 +52,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant
 
             var messages = history.ToList();
             var added = new List<ModelMessage>();
-            var called = new List<(ToolUseBlock, ToolOutcome)>();
+            var called = new List<(ToolUseBlock Call, ToolOutcome Outcome)>();
             int tokensIn = 0, tokensOut = 0, rounds = 0;
             string? modelName = null;
             var actionStored = false;
@@ -112,7 +112,9 @@ namespace TOP4HoneyChains.Web.Services.Assistant
                     // "not in the records" sentence): no further model call; the reply is the text of this response plus the server's part
                     // (a signal next to other tools of the same round does not end it: the model still words what those returned,
                     // and the server adds its part at the end of the turn)
-                    if (outcomes.Any(o => o.StoredAction) || outcomes.All(o => o.EndsTurn))
+                    // (nor after earlier rounds that returned data: the model words that data, e.g. how_to's steps, in one more round)
+                    var earlierData = called.Take(called.Count - calls.Count).Any(c => !c.Outcome.EndsTurn && !c.Outcome.IsError);
+                    if (outcomes.Any(o => o.StoredAction) || (outcomes.All(o => o.EndsTurn) && !earlierData))
                     {
                         if (!string.IsNullOrWhiteSpace(response.Text))
                             added.Add(new ModelMessage(Roles.Assistant, new ContentBlock[] { new TextBlock(response.Text) }));
