@@ -98,8 +98,9 @@ namespace TOP4HoneyChains.Web.Services.Assistant
             var loop = new AssistantLoop(model, vault, runner, _options);
             // the role's rights in the system text (prefetched, so the model need not call my_areas for them)
             var perm = _services.GetRequiredService<Permissions>();
-            var rights = Tools.MyAreasTool.Rights.Where(r => perm.Allows(r.Area, r.Action, user.Membership.OrgRole)).Select(r => $"{r.Area} {r.Action}");
-            var system = AssistantInstructions.Build(user.Membership, language, dateToday, rights);
+            var names = AssistantNames.From(_services);
+            var rights = Tools.MyAreasTool.Rights.Where(r => perm.Allows(r.Area, r.Action, user.Membership.OrgRole)).Select(r => names.Right(r.Area, r.Action));
+            var system = AssistantInstructions.Build(user.Membership, language, dateToday, names, rights);
 
             var turn = await loop.RunAsync(system, history, definitions, offered.ToDictionary(t => t.Name, t => t.Kind), ct);
 
@@ -172,13 +173,26 @@ namespace TOP4HoneyChains.Web.Services.Assistant
             var blocks = reply.Length == 0 ? new List<Block>() : await _renderer.RenderAsync(reply, vault);
             if (ends.Any(e => e.Kind == TurnEnd.Outside))
                 blocks.Insert(0, new Block("p", new[] { new[] { new Segment("bold", _l["Assistant.NotInRecords"].Value) } }));
+            foreach (var unknown in ends.Where(e => e.Kind == TurnEnd.UnknownTerm).Take(1))
+            {
+                var sentence = unknown.Term is { Length: > 0 } term ? _l["Assistant.UnknownTerm", term].Value : _l["Assistant.UnknownTermPlain"].Value;
+                var line = new List<Segment> { new("bold", sentence) };
+                if (unknown.Closest is { Count: > 0 } closest)
+                    line.Add(new Segment("text", " " + _l["Assistant.ClosestTerms", string.Join(", ", closest)].Value));
+                blocks.Insert(0, new Block("p", new[] { line.ToArray() }));
+            }
+            // the page link: only a page or record the tool resolved for this request, checked by the page's own rule; none when the
+            // member cannot open it (never another page in its place)
             foreach (var route in ends.Where(e => e.Kind == TurnEnd.Navigate && e.Route != null).Select(e => e.Route!).Distinct())
             {
-                var link = await _services.GetRequiredService<RouteLinker>().LinkAsync(route) ?? MyWorkLink(_l);
+                if (await _services.GetRequiredService<RouteLinker>().LinkAsync(route) is not { } link)
+                    continue;
                 var shown = blocks.SelectMany(b => b.Items).SelectMany(i => i).Any(sg => sg.T == "link" && sg.Href == link.Href);
                 if (!shown)
                     blocks.Add(new Block("p", new[] { new[] { new Segment("text", _l["Assistant.PageOnly"].Value + " "), new Segment("link", link.Label, link.Href) } }));
             }
+            if (blocks.Count == 0 && card == null)
+                blocks.Add(new Block("p", new[] { new[] { new Segment("text", _l["Assistant.NoAnswer"].Value) } }));
             return new AssistantReply(conversation.ConversationId, turn.Outcome, blocks, Action: card);
         }
 

@@ -109,22 +109,9 @@ namespace TOP4HoneyChains.Web.Services.Assistant
             }
         }
 
-        private RenderedLink? Page(string name, ActiveMembership a) => name switch
-        {
-            "MyWork" => new("/MyWork/Index", _l["Work.Title"].Value),
-            "Workspace" => new("/OrgWorkspace/Index", _l["Org.MyOrganization"].Value),
-            "Intake" when MemberMenu.Intake(a, _perm) => new("/Intake/Index", _l["Cust.Intakes"].Value),
-            "IntakeCreate" when MemberMenu.Intake(a, _perm) && a.IsVerified && _perm.Allows(Models.Entities.PermissionAreas.Intake, Models.Entities.PermissionAreas.Enter, a.OrgRole)
-                => new("/Intake/Create", _l["Cust.Intake"].Value),
-            "Samples" when MemberMenu.Samples(a, _perm) => new("/Samples/Index", _l["Lab.Samples"].Value),
-            "Shipments" when MemberMenu.Shipments(a, _perm) => new("/Shipments/Index", _l["Cust.Shipments"].Value),
-            "Registration" when MemberMenu.Registration(a, _perm) => new("/Registration/Index", _l["Reg78.Title"].Value),
-            "Compliance" when MemberMenu.Compliance(a) => new("/Compliance", _l["Co.Title"].Value),
-            "ConsumerFeedback" when MemberMenu.ConsumerFeedback(a, _perm) => new("/ConsumerFeedback", _l["Feedback.Title"].Value),
-            "Storefronts" when MemberMenu.Storefronts(a, _perm) => new("/Storefronts/Index", _l["P5.Storefronts"].Value),
-            "NewBatch" when PlantBatchService.Denied(a, _perm) == null => new("/OrgWorkspace/NewBatch", _l["Batch.New"].Value),
-            _ => null
-        };
+        // a page of the member's page directory, with the name the interface shows (a start point: its button's name)
+        private RenderedLink? Page(string name, ActiveMembership a) =>
+            AssistantPages.Find(name) is { } e && e.Shown(a, _perm) ? new RenderedLink(e.Href, _l[e.NameKey].Value) : null;
     }
 
     // ---------------------------------------------------------------- reply segments

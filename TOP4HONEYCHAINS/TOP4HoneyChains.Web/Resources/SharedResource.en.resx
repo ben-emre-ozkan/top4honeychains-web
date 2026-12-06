@@ -10954,9 +10954,18 @@
     <value>This feedback is not in your organization's records.</value>
   </data>
   <data name="Assistant.PageOnly" xml:space="preserve">
-    <value>This step is done on its page:</value>
+    <value>This is done on this page:</value>
   </data>
   <data name="Assistant.NotInRecords" xml:space="preserve">
     <value>This is not in the platform's records.</value>
+  </data>
+  <data name="Assistant.UnknownTerm" xml:space="preserve">
+    <value>“{0}” is not a term the platform knows.</value>
+  </data>
+  <data name="Assistant.UnknownTermPlain" xml:space="preserve">
+    <value>This is not a term the platform knows.</value>
+  </data>
+  <data name="Assistant.ClosestTerms" xml:space="preserve">
+    <value>Did you mean one of these: {0}?</value>
   </data>
 </root>

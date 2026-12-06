@@ -106,51 +106,42 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
     public class MyAreasTool : ReadTool
     {
         public override string Name => "my_areas";
-        protected override string Description => "What the member's role may do in this organization, which pages they can open, and which roles hold each right (who has to act when the member cannot).";
+        protected override string Description =>
+            "Who may do what in this organization: every right of the role matrix with the roles that hold it (questions such as \"who registers " +
+            "a beekeeper?\", \"who approves this?\", \"can I do this?\"), the control points with the roles that enter and approve them, and the " +
+            "member's own role. Names are as the interface shows them; answer with these names.";
 
-        public static readonly (string Area, string Action)[] Rights =
-        {
-            (A.Intake, A.Enter), (A.Intake, A.Read), (A.Samples, A.Enter), (A.Samples, A.Approve), (A.LabResults, A.Enter), (A.LabResults, A.Approve),
-            (A.Shipments, A.Enter), (A.Shipments, A.Approve), (A.Batch, A.Enter), (A.Finalize, A.Enter), (A.Finalize, A.Approve),
-            (A.ConsumerFeedback, A.Read), (A.ConsumerFeedback, A.Enter), (A.Registration, A.Enter), (A.Evidence, A.Approve), (A.Storefront, A.Enter)
-        };
+        // the rights the system text lists for the member's own role (the same table, without the other roles)
+        public static IEnumerable<(string Area, string Action)> Rights => AssistantNames.AllRights();
 
         public override async Task<object> RunAsync(JsonElement args, ToolContext ctx)
         {
             var a = ctx.Active;
             var perm = ctx.Get<Permissions>();
-            var pages = new List<RouteRef> { new("page", "MyWork"), new("page", "Workspace") };
-            if (MemberMenu.Intake(a, perm)) pages.Add(new("page", "Intake"));
-            if (MemberMenu.Samples(a, perm)) pages.Add(new("page", "Samples"));
-            if (MemberMenu.Shipments(a, perm)) pages.Add(new("page", "Shipments"));
-            if (MemberMenu.Registration(a, perm)) pages.Add(new("page", "Registration"));
-            if (MemberMenu.Compliance(a)) pages.Add(new("page", "Compliance"));
-            if (MemberMenu.ConsumerFeedback(a, perm) && await ctx.Get<ConsumerFeedbackAccess>().ForCurrentAsync() != null) pages.Add(new("page", "ConsumerFeedback"));
-            if (MemberMenu.Storefronts(a, perm)) pages.Add(new("page", "Storefronts"));
-            if (PlantBatchService.Denied(a, perm) == null) pages.Add(new("page", "NewBatch"));
-
+            var names = AssistantNames.From(ctx.Services);
+            var refText = ctx.Get<RefText>();
             var db = ctx.Get<TOP4HoneyChainsContext>();
-            var codes = await db.CriticalControlPoints.AsNoTracking().ToDictionaryAsync(c => c.Id, c => new { c.Code, c.Title, c.AppliesTo });
+            var codes = await db.CriticalControlPoints.AsNoTracking().ToDictionaryAsync(c => c.Id, c => new { c.Code, c.Title });
             var ccps = (await ctx.Get<CcpResponsibilityService>().ConfigsAsync()).Values.OrderBy(c => c.CcpId)
                 .Where(c => codes.ContainsKey(c.CcpId))
                 .Select(c => new
                 {
-                    ccp = codes[c.CcpId].Code, title = codes[c.CcpId].Title, applies_to = codes[c.CcpId].AppliesTo,
-                    enter_roles = c.EnterRoles.OrderBy(r => r).ToArray(), approve_roles = c.ApproveRoles.OrderBy(r => r).ToArray(),
-                    needs_capability = c.Capabilities.OrderBy(x => x).ToArray(), requires_approval = c.RequiresApproval,
+                    ccp = codes[c.CcpId].Code, title = refText.CcpTitle(c.CcpId, codes[c.CcpId].Title),
+                    entered_by = names.Roles(c.EnterRoles), approved_by = c.RequiresApproval ? names.Roles(c.ApproveRoles) : null,
                     you_may_enter = a.IsVerified && c.EnterRoles.Contains(a.OrgRole) && c.Capabilities.Any(a.Has),
                     you_may_approve = a.IsVerified && c.ApproveRoles.Contains(a.OrgRole) && c.Capabilities.Any(a.Has)
                 }).ToList();
 
             return new
             {
-                organization = a.OrgName, organization_status = a.OrgStatus, your_role = a.OrgRole,
-                capabilities = a.Capabilities.OrderBy(c => c).ToArray(),
-                pages,
-                new_batch_refused_because = PlantBatchService.Denied(a, perm),
-                rights = Rights.Select(r => new { area = r.Area, action = r.Action, roles = perm.Roles(r.Area, r.Action), your_role_has_it = perm.Allows(r.Area, r.Action, a.OrgRole) }),
+                your_role = names.Role(a.OrgRole),
+                organization_verified = a.IsVerified,
+                organization_can = names.Capabilities(a.Capabilities),
+                who_may = Rights.Select(r => new { right = names.Right(r.Area, r.Action), roles = names.Roles(perm.Roles(r.Area, r.Action)), you = perm.Allows(r.Area, r.Action, a.OrgRole) }),
                 control_points = ccps,
-                note = "Rights also need a verified organization and the capability of the area; the platform checks everything again on the page."
+                new_batch_refused_because = PlantBatchService.Denied(a, perm),
+                note = "A right also needs a verified organization that can do this kind of work; the platform checks everything again on the page. " +
+                       "For the pages the member can open, use my_pages."
             };
         }
     }
@@ -228,6 +219,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
             var configs = await resp.ConfigsAsync();
             var readable = await resp.ReadableCcpIdsAsync("raw", id, lot.Ccps.Select(c => c.RawHoneyCCPAssignmentCCP));
             var points = new List<object>();
+            var names = AssistantNames.From(ctx.Services);
             object? next = null;
             foreach (var c in lot.Ccps.Where(c => readable.Contains(c.RawHoneyCCPAssignmentCCP)).OrderBy(c => c.RawHoneyCCPAssignmentCCP))
             {
@@ -239,7 +231,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                 {
                     ccp = c.Code, title = c.Title, status = Status(c.RawHoneyCCPAssignmentStatus), done = isDone, approved = c.ApprovedAt != null,
                     next_action = isDone ? null : waitingApproval ? "approve" : "enter",
-                    roles_to_act = isDone || cfg == null ? null : (waitingApproval ? cfg.ApproveRoles : cfg.EnterRoles).OrderBy(r => r).ToArray(),
+                    roles_to_act = isDone || cfg == null ? null : names.Roles(waitingApproval ? cfg.ApproveRoles : cfg.EnterRoles),
                     you_may = isDone ? (bool?)null : waitingApproval ? access.Approve : access.Enter,
                     why_not_you = isDone ? null : waitingApproval ? (access.Approve ? null : access.ApproveDenied) : (access.Enter ? null : access.EnterDenied)
                 };
@@ -379,8 +371,8 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                     done = done(c.FinalHoneyCCPAssignmentStatus, c.ApprovedAt, c.FinalHoneyCCPAssignmentCCP), approved = c.ApprovedAt != null
                 }),
                 finalize_blockers = b.FinalHoneyProductionIsFinalized ? new List<string>() : await ccp.GetFinalizeBlockersAsync(id),
-                finalize_requested_by_roles = perm.Roles(A.Finalize, A.Enter),
-                finalize_confirmed_by_roles = perm.Roles(A.Finalize, A.Approve),
+                finalize_requested_by_roles = AssistantNames.From(ctx.Services).Roles(perm.Roles(A.Finalize, A.Enter)),
+                finalize_confirmed_by_roles = AssistantNames.From(ctx.Services).Roles(perm.Roles(A.Finalize, A.Approve)),
                 you_may_request_finalizing = a.IsVerified && perm.Roles(A.Finalize, A.Enter).Contains(a.OrgRole),
                 you_may_confirm_finalizing = a.IsVerified && perm.Roles(A.Finalize, A.Approve).Contains(a.OrgRole),
                 final_honey_result = new
@@ -622,7 +614,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
     public class ExplainTermTool : ReadTool
     {
         public override string Name => "explain_term";
-        protected override string Description => "The platform's own explanation of a word or field (the glossary of the delivery step and the (i) texts), in the interface language.";
+        protected override string Description => "The platform's own explanation of a word or field (the glossary of the delivery step and the (i) texts), in the interface language. Use it for any word the member asks about that you do not find in a tool result, even if it looks unfamiliar; when the platform does not know the word it says so itself.";
 
         protected override System.Text.Json.Nodes.JsonObject Schema() => Args.Schema(("term", Args.Str("The word or field to explain."), true));
 
@@ -654,9 +646,46 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                 .Select(g => (g.Label, g.Text, Score: words.Count(w => TurkishFold.Fold(g.Label).Contains(w)) * 3 + words.Count(w => TurkishFold.Fold(g.Text).Contains(w))))
                 .Where(g => g.Score > 0).OrderByDescending(g => g.Score).Take(3)
                 .Select(g => new { term = g.Label, explanation = g.Text }).ToList();
-            return Task.FromResult<object>(found.Count == 0
-                ? new { found = false, note = "The platform has no explanation of this term." }
-                : new { found = true, entries = found });
+            if (found.Count > 0)
+                return Task.FromResult<object>(new { found = true, entries = found });
+            // not in the glossary: the server says so and offers the closest glossary terms as a question (no explanation is made up)
+            var labels = Glossary.Select(g => l[g.Label].Value).Distinct().ToList();
+            var closest = labels
+                .Select(label => (label, Score: Similarity(TurkishFold.Fold(term), TurkishFold.Fold(label))))
+                .Where(x => x.Score >= 0.5).OrderByDescending(x => x.Score).Take(3).Select(x => x.label).ToList();
+            return Task.FromResult<object>(new TurnEnd(TurnEnd.UnknownTerm, null,
+                new { found = false, shown = "The platform states that it does not know this term." })
+            { Term = term.Contains('⟦') ? null : term, Closest = closest });
+        }
+
+        // the best match of the term against the label or one of its words: 1 - edit distance / length
+        public static double Similarity(string term, string label)
+        {
+            var best = 0.0;
+            foreach (var candidate in label.Split(new[] { ' ', '-', '(', ')' }, StringSplitOptions.RemoveEmptyEntries).Append(label))
+                foreach (var word in term.Split(' ', StringSplitOptions.RemoveEmptyEntries).Append(term).Where(w => w.Length >= 3))
+                {
+                    var d = Distance(word, candidate);
+                    best = Math.Max(best, 1.0 - (double)d / Math.Max(word.Length, candidate.Length));
+                }
+            return best;
+        }
+
+        private static int Distance(string a, string b)
+        {
+            var row = Enumerable.Range(0, b.Length + 1).ToArray();
+            for (var i = 1; i <= a.Length; i++)
+            {
+                var prev = row[0];
+                row[0] = i;
+                for (var j = 1; j <= b.Length; j++)
+                {
+                    var keep = row[j];
+                    row[j] = Math.Min(Math.Min(row[j] + 1, row[j - 1] + 1), prev + (a[i - 1] == b[j - 1] ? 0 : 1));
+                    prev = keep;
+                }
+            }
+            return row[b.Length];
         }
     }
 }

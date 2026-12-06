@@ -10954,9 +10954,18 @@
     <value>Bu geri bildirim kurumunuzun kayıtlarında yok.</value>
   </data>
   <data name="Assistant.PageOnly" xml:space="preserve">
-    <value>Bu adım yalnızca kendi sayfasında yapılır:</value>
+    <value>Bu iş şu sayfada yapılır:</value>
   </data>
   <data name="Assistant.NotInRecords" xml:space="preserve">
     <value>Bu bilgi platformun kayıtlarında yok.</value>
+  </data>
+  <data name="Assistant.UnknownTerm" xml:space="preserve">
+    <value>“{0}” platformun bildiği bir terim değil.</value>
+  </data>
+  <data name="Assistant.UnknownTermPlain" xml:space="preserve">
+    <value>Bu, platformun bildiği bir terim değil.</value>
+  </data>
+  <data name="Assistant.ClosestTerms" xml:space="preserve">
+    <value>Şunlardan birini mi kastettiniz: {0}?</value>
   </data>
 </root>
