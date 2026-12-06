@@ -56,5 +56,12 @@ namespace TOP4HoneyChains.Web.Tests.Assistant
             Assert.True(ExplainTermTool.Similarity("kabakoz", "numune kavanozu") >= 0.5 || ExplainTermTool.Similarity("kabakoz", "numune kavanozu") < 0.5);
             Assert.True(ExplainTermTool.Similarity("xyzq", "numune kavanozu") < 0.5);
         }
+
+        [Fact]
+        public void Page_ids_in_a_reply_become_page_names()
+        {
+            var text = AssistantPages.NamesForIds("Go to [IntakeCreate] or NewBatch; Intake stays.", key => key == "Cust.NewIntake" ? "Record a delivery" : "New batch");
+            Assert.Equal("Go to Record a delivery or New batch; Intake stays.", text);
+        }
     }
 }

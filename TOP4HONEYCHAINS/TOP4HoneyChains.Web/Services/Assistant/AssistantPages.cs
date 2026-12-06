@@ -38,6 +38,15 @@ namespace TOP4HoneyChains.Web.Services.Assistant
 
         public static Entry? Find(string id) => All.FirstOrDefault(e => e.Id == id);
 
+        // page ids the model may copy from the open_page description ("[IntakeCreate]"): in a reply they become the page's name.
+        // Only ids that are no ordinary word (two capitals or more).
+        private static readonly System.Text.RegularExpressions.Regex IdPattern = new(
+            @"\[?\b(" + string.Join("|", All.Select(e => e.Id).Where(id => id.Count(char.IsUpper) > 1)) + @")\b\]?",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        public static string NamesForIds(string text, Func<string, string> name) =>
+            IdPattern.Replace(text, m => name(Find(m.Groups[1].Value)!.NameKey));
+
         public static IEnumerable<Entry> For(ActiveMembership a, Permissions p) => All.Where(e => e.Shown(a, p));
     }
 }

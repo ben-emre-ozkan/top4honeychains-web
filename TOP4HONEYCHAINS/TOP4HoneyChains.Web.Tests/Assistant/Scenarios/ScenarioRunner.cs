@@ -174,7 +174,7 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
 
             // raw keys: never in a tool result the model reads, never in the reply
             var bodies = _bodies.Bodies;
-            if (RawKeys(text).FirstOrDefault() is { } shownKey)
+            if (ReplyKeys.FirstOrDefault(k => text.Contains(k, StringComparison.Ordinal)) is { } shownKey)
             {
                 violations++;
                 failures.Add("a raw key in the reply: " + shownKey);
@@ -247,6 +247,10 @@ namespace TOP4HoneyChains.Web.Tests.Assistant.Scenarios
             .Distinct().ToArray();
 
         public static IEnumerable<string> RawKeys(string text) => Keys.Where(k => text.Contains(k, StringComparison.Ordinal));
+
+        // in the reply also the page ids of the open_page tool (in requests they are the model's own tool arguments)
+        public static readonly string[] ReplyKeys = Keys
+            .Concat(TOP4HoneyChains.Web.Services.Assistant.AssistantPages.All.Select(p => p.Id).Where(id => id.Count(char.IsUpper) > 1)).Distinct().ToArray();
 
         // a request body without the tool definitions (their descriptions are ours and name no role)
         public static string WithoutToolDefinitions(string body)

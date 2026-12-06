@@ -170,6 +170,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant
             // the "not in the records" sentence in the interface language
             var ends = turn.Tools.Select(t => t.Outcome.End).Where(e => e != null).Select(e => e!).ToList();
             var reply = string.IsNullOrWhiteSpace(turn.Text) ? (card != null || ends.Count > 0 ? "" : _l["Assistant.NoAnswer"].Value) : turn.Text;
+            reply = AssistantPages.NamesForIds(reply, key => _l[key].Value);
             var blocks = reply.Length == 0 ? new List<Block>() : await _renderer.RenderAsync(reply, vault);
             if (ends.Any(e => e.Kind == TurnEnd.Outside))
                 blocks.Insert(0, new Block("p", new[] { new[] { new Segment("bold", _l["Assistant.NotInRecords"].Value) } }));

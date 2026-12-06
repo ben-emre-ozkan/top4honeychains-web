@@ -59,7 +59,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant
 
         public const string Names =
             "Name roles, rights, pages and buttons only as the tools and this text write them, in the member's language; never write internal " +
-            "keys such as role or area codes.";
+            "keys such as role or area codes or page ids (IntakeCreate); the platform adds page links itself.";
 
         public const string Fewer =
             "Use as few tool rounds as possible: call every tool you need in one response. The member's own role and rights are listed below; " +
