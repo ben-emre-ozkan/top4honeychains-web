@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using TOP4HoneyChains.Web.Services.OrgModel;
 using A = TOP4HoneyChains.Web.Models.Entities.PermissionAreas;
 
@@ -38,14 +39,23 @@ namespace TOP4HoneyChains.Web.Services.Assistant
 
         public static Entry? Find(string id) => All.FirstOrDefault(e => e.Id == id);
 
-        // page ids the model may copy from the open_page description ("[IntakeCreate]"): in a reply they become the page's name.
-        // Only ids that are no ordinary word (two capitals or more).
-        private static readonly System.Text.RegularExpressions.Regex IdPattern = new(
-            @"\[?\b(" + string.Join("|", All.Select(e => e.Id).Where(id => id.Count(char.IsUpper) > 1)) + @")\b\]?",
-            System.Text.RegularExpressions.RegexOptions.Compiled);
+        // Link markup the model writes itself: links come only from link placeholders and the server, so "[text](⟦L1⟧)" keeps the
+        // placeholder, "[text](anything)" keeps the text, and a page id in brackets ("[Samples]", "⟦Samples⟧") or a bare page id that
+        // is no ordinary word ("IntakeCreate") becomes the page's name.
+        private static readonly Regex LinkToPlaceholder = new(@"\[([^\]\n]*)\]\(\s*(⟦[PTENL]\d+⟧)\s*\)", RegexOptions.Compiled);
+        private static readonly Regex MarkdownLink = new(@"\[([^\]\n]*)\]\([^)\n]*\)", RegexOptions.Compiled);
+        private static readonly Regex BracketedId = new(@"(?:\[|⟦)(" + string.Join("|", All.Select(e => e.Id)) + @")(?:\]|⟧)", RegexOptions.Compiled);
+        private static readonly Regex Bracketed = new(@"\[([^\[\]\n]{1,60})\](?!\()", RegexOptions.Compiled);
+        private static readonly Regex BareId = new(@"\b(" + string.Join("|", All.Select(e => e.Id).Where(id => id.Count(char.IsUpper) > 1)) + @")\b", RegexOptions.Compiled);
 
-        public static string NamesForIds(string text, Func<string, string> name) =>
-            IdPattern.Replace(text, m => name(Find(m.Groups[1].Value)!.NameKey));
+        public static string NamesForIds(string text, Func<string, string> name)
+        {
+            text = LinkToPlaceholder.Replace(text, "$2");
+            text = MarkdownLink.Replace(text, m => Find(m.Groups[1].Value) is { } page ? name(page.NameKey) : m.Groups[1].Value);
+            text = BracketedId.Replace(text, m => name(Find(m.Groups[1].Value)!.NameKey));
+            text = Bracketed.Replace(text, "$1");    // "[Numuneler]": the renderer has no use for square brackets
+            return BareId.Replace(text, m => name(Find(m.Groups[1].Value)!.NameKey));
+        }
 
         public static IEnumerable<Entry> For(ActiveMembership a, Permissions p) => All.Where(e => e.Shown(a, p));
     }
