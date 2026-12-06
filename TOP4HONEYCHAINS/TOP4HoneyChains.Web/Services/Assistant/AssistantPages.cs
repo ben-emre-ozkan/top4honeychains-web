@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using TOP4HoneyChains.Web.Services.Assistant.Privacy;
 using TOP4HoneyChains.Web.Services.OrgModel;
 using A = TOP4HoneyChains.Web.Models.Entities.PermissionAreas;
 
@@ -55,6 +56,22 @@ namespace TOP4HoneyChains.Web.Services.Assistant
             text = BracketedId.Replace(text, m => name(Find(m.Groups[1].Value)!.NameKey));
             text = Bracketed.Replace(text, "$1");    // "[Numuneler]": the renderer has no use for square brackets
             return BareId.Replace(text, m => name(Find(m.Groups[1].Value)!.NameKey));
+        }
+
+        // Requests for a step that is done only on a page, recognised in the member's own message (Turkish-folded), so the reply links
+        // the page even when the model refuses without calling open_page: an SMS confirmation code (registration page), approving or
+        // finalizing on the member's behalf (My work, where approvals wait). The link is still checked by the page's own rule.
+        private static readonly (Regex Request, string Page)[] PageOnlyRequests =
+        {
+            (new Regex(@"(?=.*\bsms\b)(?=.*\b(kod\w*|codes?)\b)", RegexOptions.Compiled | RegexOptions.Singleline), "Registration"),
+            (new Regex(@"\b(onayla|onaylayin|onaylar misin|kesinlestir|kesinlestirin|kesinlestirir misin)\b|^\s*(please\s+)?(approve|finali[sz]e)\b|\b(approve|finali[sz]e)\b.*\bfor me\b",
+                RegexOptions.Compiled | RegexOptions.Singleline), "MyWork"),
+        };
+
+        public static string? PageOnlyRequest(string message)
+        {
+            var folded = TurkishFold.Fold(message);
+            return PageOnlyRequests.FirstOrDefault(r => r.Request.IsMatch(folded)).Page;
         }
 
         public static IEnumerable<Entry> For(ActiveMembership a, Permissions p) => All.Where(e => e.Shown(a, p));

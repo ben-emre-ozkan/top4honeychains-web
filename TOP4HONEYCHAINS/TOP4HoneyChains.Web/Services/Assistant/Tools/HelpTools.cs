@@ -97,12 +97,15 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                     note = "The manual has no steps for this task for the member's role. Say so; my_pages lists the member's pages, my_areas who does what."
                 });
             var shown = ShownNames(ctx.Get<IStringLocalizer<SharedResource>>(), language);
-            return Task.FromResult<object>(new
+            object result = new
             {
                 found = true,
                 language = book.Language,
-                sections = hits.Select(h => Serve(h.Section, shown, a, perm))
-            });
+                sections = hits.Select(h => Serve(h.Section, shown, a, perm)).ToList()
+            };
+            // the best section's page: the server links it when the reply does not
+            var best = Manual.SectionPages.TryGetValue(hits[0].Section.Key, out var bestPage) && AssistantPages.Find(bestPage)!.Shown(a, perm) ? bestPage : null;
+            return Task.FromResult(best == null ? result : new PageResult(result, new RouteRef("page", best)));
         }
 
         private static object Serve(Manual.Section s, HashSet<string> shown, ActiveMembership a, Permissions perm)

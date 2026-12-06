@@ -186,7 +186,12 @@ namespace TOP4HoneyChains.Web.Services.Assistant
             }
             // the page link: only a page or record the tool resolved for this request, checked by the page's own rule; none when the
             // member cannot open it (never another page in its place)
-            foreach (var route in ends.Where(e => e.Kind == TurnEnd.Navigate && e.Route != null).Select(e => e.Route!).Distinct())
+            // (also the page a how_to result is about, and the page of a page-only request the model refused without a tool)
+            var routes = ends.Where(e => e.Kind == TurnEnd.Navigate && e.Route != null).Select(e => e.Route!)
+                .Concat(turn.Tools.Select(t => t.Outcome.Page).Where(p => p != null).Select(p => p!)).ToList();
+            if (routes.Count == 0 && card == null && !Linked(blocks) && AssistantPages.PageOnlyRequest(text) is { } requested)
+                routes.Add(new RouteRef("page", requested));
+            foreach (var route in routes.Distinct())
             {
                 if (await _services.GetRequiredService<RouteLinker>().LinkAsync(route) is not { } link)
                     continue;
@@ -198,6 +203,8 @@ namespace TOP4HoneyChains.Web.Services.Assistant
                 blocks.Add(new Block("p", new[] { new[] { new Segment("text", _l["Assistant.NoAnswer"].Value) } }));
             return new AssistantReply(conversation.ConversationId, turn.Outcome, blocks, Action: card);
         }
+
+        private static bool Linked(IEnumerable<Block> blocks) => blocks.SelectMany(b => b.Items).SelectMany(i => i).Any(sg => sg.T == "link");
 
         private async Task LogUsageAsync(AssistantUser user, Guid? conversationId, IAssistantModel model, TurnResult turn, DateTime now, CancellationToken ct)
         {

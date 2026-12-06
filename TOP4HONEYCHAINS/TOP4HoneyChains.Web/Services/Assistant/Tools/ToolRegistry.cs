@@ -139,7 +139,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
 
     // The outcome of one tool call, for the loop, the transcript and the usage log
     public sealed record ToolOutcome(string Name, ToolKind Kind, string Content, bool IsError, string Outcome, int DurationMs, bool StoredAction = false,
-        ActionProposal? Proposal = null, TurnEnd? End = null)
+        ActionProposal? Proposal = null, TurnEnd? End = null, RouteRef? Page = null)
     {
         // a stored action or a turn-ending signal ends the turn after this round: no further model call
         public bool EndsTurn => StoredAction || End != null;
@@ -181,6 +181,10 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
         public string? Term { get; init; }
         public IReadOnlyList<string>? Closest { get; init; }
     }
+
+    // Data for the model plus the page it is about (how_to): the turn goes on, and the server adds that page's checked link to the
+    // reply when the model did not place it (the link does not depend on the model calling open_page or copying a placeholder).
+    public sealed record PageResult(object ForModel, RouteRef Page);
 
     // What a propose tool returns: the action to store (after the turn, in its conversation; its card is rendered by the server from
     // the stored payload) and what the model is told. The platform's checks have passed when a tool returns one.
@@ -260,6 +264,9 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                 if (result is TurnEnd end)
                     return new ToolOutcome(call.Name, tool.Kind, JsonSerializer.Serialize(end.ForModel, end.ForModel.GetType(), ToolJson.For(_vault)), false,
                         ToolOutcomes.Ok, (int)watch.ElapsedMilliseconds, End: end);
+                if (result is PageResult paged)
+                    return new ToolOutcome(call.Name, tool.Kind, JsonSerializer.Serialize(paged.ForModel, paged.ForModel.GetType(), ToolJson.For(_vault)), false,
+                        ToolOutcomes.Ok, (int)watch.ElapsedMilliseconds, Page: paged.Page);
                 var json = JsonSerializer.Serialize(result, result.GetType(), ToolJson.For(_vault));
                 return new ToolOutcome(call.Name, tool.Kind, json, false, ToolOutcomes.Ok, (int)watch.ElapsedMilliseconds);
             }
