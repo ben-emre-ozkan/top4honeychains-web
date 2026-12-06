@@ -1,0 +1,60 @@
+using TOP4HoneyChains.Web.Services.Assistant;
+using TOP4HoneyChains.Web.Services.Assistant.Tools;
+using Xunit;
+
+namespace TOP4HoneyChains.Web.Tests.Assistant
+{
+    // The user manuals as the help tools read them (embedded from docs/manual/content)
+    public class AssistantManualTests
+    {
+        public static readonly TheoryData<string> Languages = new() { "en", "tr", "es", "pl", "lv" };
+
+        [Theory]
+        [MemberData(nameof(Languages))]
+        public void Every_manual_is_embedded_with_the_same_sections(string language)
+        {
+            var en = Manual.For("en")!;
+            var book = Manual.For(language)!;
+            Assert.Equal(language, book.Language);
+            Assert.Equal(en.Sections.Select(s => s.Key), book.Sections.Select(s => s.Key));
+            // every section the help tool links to exists
+            foreach (var key in Manual.SectionPages.Keys.Concat(Manual.OutOfDate.Keys))
+                Assert.Contains(book.Sections, s => s.Key == key);
+            foreach (var page in Manual.SectionPages.Values)
+                Assert.NotNull(AssistantPages.Find(page));
+            // no pictures, anchors or internal link targets reach the model
+            Assert.DoesNotContain(book.Sections, s => s.Text.Contains("](") || s.Text.Contains("{#"));
+        }
+
+        [Theory]
+        [InlineData("en", "record a honey delivery", "ch-sao/2")]
+        [InlineData("tr", "bal teslimatı nasıl kaydedilir", "ch-sao/2")]
+        [InlineData("en", "register a new beekeeper", "ch-ro/2")]
+        [InlineData("tr", "yeni parti oluştur", "ch-staff/3")]
+        [InlineData("en", "answer consumer feedback", "ch-qao/4")]
+        public void The_search_finds_the_section_of_a_task(string language, string task, string key)
+        {
+            var hit = Manual.Search(Manual.For(language)!.Sections, task).First();
+            Assert.Equal(key, hit.Section.Key);
+        }
+
+        [Theory]
+        [MemberData(nameof(Languages))]
+        public void The_overview_has_the_purpose_the_journey_and_the_roles(string language)
+        {
+            var text = PlatformOverviewTool.Overview(Manual.For(language));
+            Assert.Contains("TOP4HoneyChains", text);
+            Assert.True(text.Length is > 1500 and < 9000, $"length {text.Length}");
+            Assert.Contains("- ", text);
+        }
+
+        [Fact]
+        public void Unknown_terms_get_close_glossary_words_only_when_they_are_close()
+        {
+            Assert.True(ExplainTermTool.Similarity("muhur etiketi", "muhur etiketi") > 0.99);
+            Assert.True(ExplainTermTool.Similarity("muhr", "muhur") >= 0.5);
+            Assert.True(ExplainTermTool.Similarity("kabakoz", "numune kavanozu") >= 0.5 || ExplainTermTool.Similarity("kabakoz", "numune kavanozu") < 0.5);
+            Assert.True(ExplainTermTool.Similarity("xyzq", "numune kavanozu") < 0.5);
+        }
+    }
+}

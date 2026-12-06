@@ -136,4 +136,13 @@
   <ItemGroup>
     <EmbeddedResource Include="Scenes\*.svg" LogicalName="TOP4HoneyChains.Web.Scenes.%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!-- D-113: the assistant's how_to and platform_overview read the user manuals' text (docs/manual/content, one file per language) -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\manual\content\en\manual.md" LogicalName="TOP4HoneyChains.Web.Manual.en.md" Link="Manual\en.md" />
+    <EmbeddedResource Include="..\..\docs\manual\content\tr\manual.md" LogicalName="TOP4HoneyChains.Web.Manual.tr.md" Link="Manual\tr.md" />
+    <EmbeddedResource Include="..\..\docs\manual\content\es\manual.md" LogicalName="TOP4HoneyChains.Web.Manual.es.md" Link="Manual\es.md" />
+    <EmbeddedResource Include="..\..\docs\manual\content\pl\manual.md" LogicalName="TOP4HoneyChains.Web.Manual.pl.md" Link="Manual\pl.md" />
+    <EmbeddedResource Include="..\..\docs\manual\content\lv\manual.md" LogicalName="TOP4HoneyChains.Web.Manual.lv.md" Link="Manual\lv.md" />
+  </ItemGroup>
 </Project>

@@ -302,7 +302,9 @@ namespace TOP4HoneyChains.Web
                          typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ListRecordsTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.FeedbackListTool),
                          typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ExplainTermTool),
                          typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ProposeBatchTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.ProposeFeedbackReplyTool),
-                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.OpenPageTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.NotInRecordsTool)
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.OpenPageTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.NotInRecordsTool),
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.MyPagesTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.PlatformOverviewTool),
+                         typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.HowToTool), typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.OrgFactsTool)
                      })
                 builder.Services.AddSingleton(typeof(TOP4HoneyChains.Web.Services.Assistant.Tools.IAssistantTool), tool);
             builder.Services.AddSingleton<TOP4HoneyChains.Web.Services.Assistant.Tools.AssistantToolRegistry>();
