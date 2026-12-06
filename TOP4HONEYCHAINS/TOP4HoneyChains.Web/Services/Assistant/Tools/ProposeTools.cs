@@ -50,8 +50,8 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
 
         public override Task<bool> IsOfferedAsync(ToolContext ctx) => Task.FromResult(PlantBatchService.Denied(ctx.Active, ctx.Get<Permissions>()) == null);
 
-        private static object Eligible(IEnumerable<PlantBatchService.Lot> lots) => lots.Take(AssistantToolRegistry.MaxRows)
-            .Select(l => new { lot = l.LotId, honey_type = l.HoneyType, kg_left = l.Left, harvested_on = l.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }).ToList();
+        private static object Eligible(IEnumerable<PlantBatchService.Lot> lots, RefText refText) => lots.Take(AssistantToolRegistry.MaxRows)
+            .Select(l => new { lot = l.LotId, honey_type = refText.HoneyType(l.HoneyTypeId, l.HoneyType), kg_left = l.Left, harvested_on = l.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }).ToList();
 
         public override async Task<object> RunAsync(JsonElement args, ToolContext ctx)
         {
@@ -68,7 +68,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                     amounts[lot] = amounts.GetValueOrDefault(lot) + kg;
                 }
             if (amounts.Count == 0)
-                return new { eligible_lots = Eligible(eligible), note = eligible.Count == 0 ? "No lot is ready for a batch." : "Ask the member which lots and how many kg." };
+                return new { eligible_lots = Eligible(eligible, ctx.Get<RefText>()), note = eligible.Count == 0 ? "No lot is ready for a batch." : "Ask the member which lots and how many kg." };
 
             var title = Args.Text(args, "title", PlantBatchService.TitleMax + 1);
             var date = Args.Date(args, "date") ?? ctx.Today;

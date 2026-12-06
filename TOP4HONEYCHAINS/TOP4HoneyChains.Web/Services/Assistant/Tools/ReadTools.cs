@@ -207,7 +207,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
             var lot = await (await scope.VisibleLotsAsync()).AsNoTracking().Where(r => r.RawHoneyProductionId == id)
                 .Select(r => new
                 {
-                    r.RawHoneyProductionId, r.RawHoneyProductionDate, r.RawHoneyProductionAmount, HoneyType = r.RawHoneyProductionHoneyTypeNavigation!.HoneyTypeTitle,
+                    r.RawHoneyProductionId, r.RawHoneyProductionDate, r.RawHoneyProductionAmount, HoneyType = r.RawHoneyProductionHoneyTypeNavigation!.HoneyTypeTitle, HoneyTypeId = r.RawHoneyProductionHoneyType,
                     Ccps = r.RawHoneyCCPAssignments.Select(a => new { a.RawHoneyCCPAssignmentCCP, a.RawHoneyCCPAssignmentStatus, a.ApprovedAt, a.CCP!.Code, a.CCP.Title }).ToList()
                 }).FirstOrDefaultAsync();
             if (lot == null)
@@ -262,7 +262,7 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
 
             return new
             {
-                lot = $"#{id}", delivered_on = Day(lot.RawHoneyProductionDate), amount_kg = lot.RawHoneyProductionAmount, honey_type = lot.HoneyType,
+                lot = $"#{id}", delivered_on = Day(lot.RawHoneyProductionDate), amount_kg = lot.RawHoneyProductionAmount, honey_type = ctx.Get<RefText>().HoneyType(lot.HoneyTypeId, lot.HoneyType),
                 intake = intake == null ? null : new
                 {
                     delivery_date = Day(intake.DeliveryDate), quantity_kg = intake.Quantity, intake.Province, intake.District, sms_confirmation = intake.SmsStatus,
@@ -492,13 +492,13 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
                     var rows = await q.OrderByDescending(i => i.IntakeId).Take(n).Select(i => new
                     {
                         i.IntakeId, i.RawHoneyProductionId, i.DeliveryDate, i.Quantity, i.Province, i.District, i.SmsStatus,
-                        HoneyType = i.RawHoneyProduction!.RawHoneyProductionHoneyTypeNavigation!.HoneyTypeTitle
+                        HoneyType = i.RawHoneyProduction!.RawHoneyProductionHoneyTypeNavigation!.HoneyTypeTitle, HoneyTypeId = i.RawHoneyProduction.RawHoneyProductionHoneyType
                     }).ToListAsync();
                     return new
                     {
                         kind, rows = rows.Select(i => new
                         {
-                            lot = $"#{i.RawHoneyProductionId}", delivery_date = Day(i.DeliveryDate), quantity_kg = i.Quantity, honey_type = i.HoneyType,
+                            lot = $"#{i.RawHoneyProductionId}", delivery_date = Day(i.DeliveryDate), quantity_kg = i.Quantity, honey_type = ctx.Get<RefText>().HoneyType(i.HoneyTypeId, i.HoneyType),
                             province = i.Province, district = i.District, sms_confirmation = i.SmsStatus,
                             link = new RouteRef("intake", i.IntakeId.ToString(CultureInfo.InvariantCulture))
                         })
@@ -636,26 +636,61 @@ namespace TOP4HoneyChains.Web.Services.Assistant.Tools
             ("Reg78.ConsentPublicName", "Reg78.Info.PublicName"), ("Purpose Type", "Reg78.Info.Purpose"), ("Num.Official", "Reg78.Info.Registry")
         };
 
-        public override Task<object> RunAsync(JsonElement args, ToolContext ctx)
+        public override async Task<object> RunAsync(JsonElement args, ToolContext ctx)
         {
             var term = Args.Text(args, "term", 80) ?? throw new ToolArgumentException("Give the word to explain.");
-            var l = ctx.Get<IStringLocalizer<SharedResource>>();
-            var words = TurkishFold.Fold(term).Split(new[] { ' ', '-', '\'' }, StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length >= 3).ToList();
-            var found = Glossary
-                .Select(g => (Label: l[g.Label].Value, Text: l[g.Text].Value))
-                .Select(g => (g.Label, g.Text, Score: words.Count(w => TurkishFold.Fold(g.Label).Contains(w)) * 3 + words.Count(w => TurkishFold.Fold(g.Text).Contains(w))))
-                .Where(g => g.Score > 0).OrderByDescending(g => g.Score).Take(3)
+            var entries = await EntriesAsync(ctx);
+            // words of 3 letters or more, and numbers ("CCP 10")
+            var words = TurkishFold.Fold(term).Split(new[] { ' ', '-', '\'', '(', ')' }, StringSplitOptions.RemoveEmptyEntries)
+                .Where(w => w.Length >= 3 || w.All(char.IsAsciiDigit)).ToList();
+            bool Has(string text, string w) => w.All(char.IsAsciiDigit)
+                ? System.Text.RegularExpressions.Regex.IsMatch(text, $@"(?<!\d){w}(?!\d)")
+                : text.Contains(w);
+            var found = entries
+                .Select(g => (g.Label, g.Text, Score: words.Count(w => Has(TurkishFold.Fold(g.Label), w)) * 3 + words.Count(w => Has(TurkishFold.Fold(g.Text), w))))
+                .Where(g => g.Score >= 3).OrderByDescending(g => g.Score).Take(3)
                 .Select(g => new { term = g.Label, explanation = g.Text }).ToList();
             if (found.Count > 0)
-                return Task.FromResult<object>(new { found = true, entries = found });
-            // not in the glossary: the server says so and offers the closest glossary terms as a question (no explanation is made up)
-            var labels = Glossary.Select(g => l[g.Label].Value).Distinct().ToList();
-            var closest = labels
+                return new { found = true, entries = found };
+            // not known: the server says so and offers the closest known terms as a question (no explanation is made up)
+            var closest = entries.Select(g => g.Label).Distinct()
                 .Select(label => (label, Score: Similarity(TurkishFold.Fold(term), TurkishFold.Fold(label))))
-                .Where(x => x.Score >= 0.5).OrderByDescending(x => x.Score).Take(3).Select(x => x.label).ToList();
-            return Task.FromResult<object>(new TurnEnd(TurnEnd.UnknownTerm, null,
-                new { found = false, shown = "The platform states that it does not know this term." })
-            { Term = term.Contains('⟦') ? null : term, Closest = closest });
+                .Where(x => x.Score >= 0.7).OrderByDescending(x => x.Score).Take(3).Select(x => x.label).ToList();
+            return new TurnEnd(TurnEnd.UnknownTerm, null, new { found = false, shown = "The platform states that it does not know this term." })
+            { Term = term.Contains('⟦') ? null : term, Closest = closest };
+        }
+
+        // what the platform explains, in the member's language: the delivery glossary and (i) texts, the laboratory parameters
+        // ("what is it", "why it matters", as on the Honey Story) and the control points (step and why it is critical)
+        private static async Task<List<(string Label, string Text)>> EntriesAsync(ToolContext ctx)
+        {
+            var l = ctx.Get<IStringLocalizer<SharedResource>>();
+            var refText = ctx.Get<RefText>();
+            var db = ctx.Get<TOP4HoneyChainsContext>();
+            var list = Glossary.Select(g => (l[g.Label].Value, l[g.Text].Value)).ToList();
+            var parameters = await db.CriticalControlPointParameters.AsNoTracking()
+                .Select(p => new
+                {
+                    p.ParameterId, p.ParameterName, p.ParameterUnit,
+                    Content = p.CriticalControlPointParameterContents.Where(c => c.IsActive).OrderBy(c => c.SortOrder)
+                        .Select(c => new { c.ContentId, c.WhatIsIt, c.WhyImportant }).FirstOrDefault()
+                }).ToListAsync();
+            foreach (var p in parameters)
+            {
+                var name = refText.Parameter(p.ParameterId, p.ParameterName);
+                // the Honey Story's one-line explanation of the parameter, then the administrator's content, if any
+                var key = ParameterVideos.KeyOf(p.ParameterName);
+                var text = (key == null ? "" : l["Hs2.P." + key].Value) + " " + (p.Content == null ? "" :
+                    refText.T("ParameterContent", p.Content.ContentId, "WhatIsIt", p.Content.WhatIsIt) + " "
+                    + refText.T("ParameterContent", p.Content.ContentId, "WhyImportant", p.Content.WhyImportant));
+                if (string.IsNullOrWhiteSpace(text))
+                    continue;
+                list.Add((string.IsNullOrEmpty(p.ParameterUnit) ? name : $"{name} ({refText.Unit(p.ParameterId, p.ParameterUnit)})", text.Trim()));
+            }
+            foreach (var c in await db.CriticalControlPoints.AsNoTracking().Select(c => new { c.Id, c.Code, c.Title, c.ProcessingStep, c.CriticalityJustification }).ToListAsync())
+                list.Add(($"{c.Code} {refText.CcpTitle(c.Id, c.Title)}".Trim(),
+                    (refText.CcpStep(c.Id, c.ProcessingStep) + " " + refText.CcpJustification(c.Id, c.CriticalityJustification)).Trim()));
+            return list;
         }
 
         // the best match of the term against the label or one of its words: 1 - edit distance / length

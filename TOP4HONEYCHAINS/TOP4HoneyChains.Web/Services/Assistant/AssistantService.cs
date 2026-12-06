@@ -174,7 +174,9 @@ namespace TOP4HoneyChains.Web.Services.Assistant
             var blocks = reply.Length == 0 ? new List<Block>() : await _renderer.RenderAsync(reply, vault);
             if (ends.Any(e => e.Kind == TurnEnd.Outside))
                 blocks.Insert(0, new Block("p", new[] { new[] { new Segment("bold", _l["Assistant.NotInRecords"].Value) } }));
-            foreach (var unknown in ends.Where(e => e.Kind == TurnEnd.UnknownTerm).Take(1))
+            // the unknown-term sentence only when nothing else of the turn answered (another tool's data is worded by the model)
+            var answered = turn.Tools.Any(t => t.Outcome.End == null && !t.Outcome.StoredAction && !t.Outcome.FoundNothing);
+            foreach (var unknown in ends.Where(e => e.Kind == TurnEnd.UnknownTerm && !answered).Take(1))
             {
                 var sentence = unknown.Term is { Length: > 0 } term ? _l["Assistant.UnknownTerm", term].Value : _l["Assistant.UnknownTermPlain"].Value;
                 var line = new List<Segment> { new("bold", sentence) };
